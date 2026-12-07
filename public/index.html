@@ -1,0 +1,1230 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>タコの宝島</title>
+<style>
+:root{--cream:#fff0ce;--ink:#173c3a;--teal:#165952;--mint:#8af0cf;--gold:#ffce74}
+*{box-sizing:border-box}body{margin:0;overflow:hidden;background:#193f47;color:var(--cream);font-family:"Yu Gothic UI",Meiryo,sans-serif}button{font:inherit;cursor:pointer}button:focus-visible{outline:3px solid white;outline-offset:4px}button:disabled{cursor:default;opacity:.45}#world{position:fixed;inset:0;width:100%;height:100%;display:block} [hidden]{display:none!important}
+#veil{position:fixed;inset:0;display:flex;align-items:center;padding:clamp(24px,7vw,108px);background:linear-gradient(90deg,#102e2bee 0%,#102e2bd9 22%,#102e2b55 55%,transparent 83%)}#veil.center{justify-content:center;background:#102c34a8;backdrop-filter:blur(5px);padding:20px}
+.hero{width:min(500px,100%)}.eyebrow{font-weight:900;color:var(--mint);letter-spacing:.27em;font-size:12px;display:flex;align-items:center;gap:12px}.eyebrow:before{content:"";width:25px;height:2px;background:currentColor}h1{font-size:clamp(58px,9vw,130px);line-height:.92;letter-spacing:-.09em;margin:25px 0 24px;font-weight:1000;text-shadow:0 6px #133e3b}h1 span{display:block;color:var(--gold)}.intro{font-size:clamp(14px,1.6vw,19px);font-weight:700;line-height:1.85;margin-bottom:26px;color:#f8ecd1}
+.primary,.secondary{min-height:46px;padding:10px 21px;border:0;border-radius:8px;font-weight:900}.primary{background:var(--gold);color:#203b35;box-shadow:0 4px #a86437}.primary:hover{background:#ffdf9c}.secondary{background:#ffffff16;color:var(--cream);border:1px solid #ffffff42}.secondary:hover{background:#ffffff29}.actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.hero .primary{min-width:170px}
+.panel{width:min(760px,100%);max-height:90vh;overflow:auto;padding:clamp(20px,4vw,40px);background:#143e3cf7;border:1px solid #87bb9f6b;border-radius:18px;box-shadow:0 12px 70px #09222199}.panel.narrow{max-width:480px}.panel h2{margin:8px 0 18px;font-size:clamp(26px,5vw,43px);letter-spacing:-.04em}.panel p{line-height:1.7}.help{display:grid;grid-template-columns:auto 1fr;gap:13px 22px;margin:20px 0 28px}.help dt{font-weight:900;color:var(--gold)}.help dd{margin:0}.workshop{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin:16px 0 23px}.weapon{padding:12px;background:#ffffff0b;border:1px solid #ffffff29;border-radius:10px}.weapon.selected{border-color:var(--mint)}.weapon b{display:block}.weapon p{margin:5px 0 9px;font-size:12px;color:#d5e9dd}.weapon button{padding:6px 8px;min-height:32px;font-size:12px;margin:2px}
+#hud{position:fixed;inset:0;pointer-events:none;font-weight:800}.hud-card{background:#153e3be8;border:1px solid #a0dcc461;border-radius:12px;padding:11px 14px;box-shadow:0 3px 15px #13353630}.vitals{position:absolute;top:18px;left:18px;min-width:188px}.hud-small{display:block;font-size:11px;letter-spacing:.12em;color:#bde8d9}.bar{display:block;height:9px;border-radius:10px;overflow:hidden;background:#ffffff24;margin:6px 0}.bar i{display:block;height:100%;background:#80e8aa;transition:width .18s}.compass{position:absolute;top:19px;left:50%;transform:translateX(-50%);text-align:center;white-space:nowrap}.compass strong{display:block;color:var(--gold);font-size:17px}.mapbox{position:absolute;right:18px;top:18px;padding:7px;text-align:center}.mapbox canvas{display:block;width:112px;height:106px}.loadout{position:absolute;bottom:18px;left:18px;display:grid;gap:6px}.loadout small{color:var(--mint)}.reticle{position:absolute;top:50%;left:50%;width:18px;height:18px;transform:translate(-50%,-50%);border:2px solid white;box-shadow:0 0 2px 1px #124b49;border-radius:100%;color:white}.reticle:after{content:"";position:absolute;inset:5px;border-radius:50%;background:currentColor}.reticle.target{color:#ffe88c;border-color:currentColor}.reticle.grab{color:#81fff0;border-color:currentColor}
+#prompt,#toast{position:absolute;left:50%;transform:translateX(-50%);text-align:center;max-width:85vw;width:max-content}#prompt{bottom:16%;color:#fff4d8}#toast{top:19%;color:var(--gold)}#bossHud{position:absolute;left:50%;bottom:5%;transform:translateX(-50%);width:min(310px,42vw);text-align:center}#bossHud i{background:#ff9d82}#hintLine{position:absolute;bottom:21px;right:18px;font-size:11px;text-shadow:0 1px 3px #0b3730}#flash{position:fixed;inset:0;box-shadow:inset 0 0 115px #ff704b;pointer-events:none;opacity:0}
+@media(max-width:620px){.mapbox canvas{width:75px;height:71px}.mapbox,.vitals{top:10px}.mapbox{right:10px}.vitals{left:10px;min-width:100px;font-size:13px}.compass{top:110px}.loadout{left:10px;bottom:10px;font-size:12px}#hintLine{display:none}}
+</style>
+</head>
+<body>
+<canvas id="world" aria-label="タコの宝島の3Dフィールド"></canvas>
+<div id="flash"></div>
+<div id="hud" hidden>
+  <div class="hud-card vitals"><span class="hud-small">体力</span><span class="bar"><i id="hpBar"></i></span><span id="hpNumber"></span></div>
+  <div class="hud-card compass"><strong id="area"></strong><span class="hud-small" id="goal"></span></div>
+  <div class="hud-card mapbox"><canvas id="map" width="144" height="140" aria-label="島の地図"></canvas><span class="hud-small" id="treasureCount"></span></div>
+  <div class="reticle" id="reticle"></div>
+  <div class="hud-card loadout"><div><small>左クリック </small><span id="mainLabel"></span></div><div><small>右クリック </small><span id="subLabel"></span></div></div>
+  <div class="hud-card" id="prompt" hidden></div><div class="hud-card" id="toast" hidden role="status"></div>
+  <div class="hud-card" id="bossHud" hidden>宝冠ウニ<span class="bar"><i id="bossBar"></i></span></div>
+  <div id="hintLine">Shift 腕でつかむ　/　Esc 一時停止</div>
+</div>
+<main id="veil">
+  <section class="hero" id="title">
+    <div class="eyebrow">無人島の3Dトレジャーハント</div>
+    <h1>タコの<span>宝島</span></h1>
+    <p class="intro">潮だまりの先に、宝の番人。<br>水の武器を手に、海食洞の王冠を探そう。</p>
+    <div class="actions"><button class="primary" id="start" disabled>島を読み込み中…</button><button class="secondary" id="showHelp">操作を見る</button></div>
+    <p id="loadError" role="alert" hidden></p>
+  </section>
+  <section class="panel narrow" id="pause" hidden>
+    <div class="eyebrow">タコの宝島</div><h2 id="pauseTitle">一時停止</h2>
+    <dl class="help"><dt>WASD</dt><dd>移動</dd><dt>マウス</dt><dd>視点と照準</dd><dt>左 / 右クリック</dt><dd>メイン / サブ</dd><dt>Space</dt><dd>ジャンプ</dd><dt>Shift</dt><dd>光る輪に腕を伸ばす</dd><dt>E</dt><dd>宝箱・改造台</dd><dt>Esc</dt><dd>一時停止</dd></dl>
+    <button class="primary" id="resume">冒険に戻る</button>
+  </section>
+  <section class="panel" id="bench" hidden>
+    <div class="eyebrow">浜辺のアジト</div><h2>武器の改造台</h2>
+    <p id="parts"></p><div class="workshop" id="workshop"></div>
+    <button class="primary" id="leaveBench">島へ戻る</button>
+  </section>
+  <section class="panel narrow" id="victory" hidden>
+    <div class="eyebrow">最後の宝箱を発見</div><h2>潮騒の王冠</h2>
+    <p>宝冠ウニを倒し、島の大宝を手に入れた！</p><p id="result"></p>
+    <div class="actions"><button class="primary" id="keepPlaying">探索を続ける</button><button class="secondary" id="toTitle">タイトルへ</button></div>
+  </section>
+</main>
+<script type="module">
+const byId = id => document.getElementById(id);
+byId("showHelp").onclick = () => {
+  byId("title").hidden = true;
+  byId("pause").hidden = false;
+  byId("veil").classList.add("center");
+  byId("pauseTitle").textContent = "操作ガイド";
+  byId("resume").textContent = "タイトルへ";
+};
+byId("resume").onclick = () => {
+  byId("pause").hidden = true;
+  byId("title").hidden = false;
+  byId("veil").classList.remove("center");
+};
+try {
+  const THREE = await import("https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js");
+  boot(THREE);
+} catch (error) {
+  console.error(error);
+  byId("start").textContent = "読み込みに失敗";
+  byId("loadError").hidden = false;
+  byId("loadError").textContent = "インターネット接続と、ブラウザで WebGL が利用できることを確認して再読み込みしてください。";
+}
+
+function boot(T) {
+  const canvas = byId("world");
+  const renderer = new T.WebGLRenderer({canvas, antialias:true});
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.65));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = T.PCFSoftShadowMap;
+  renderer.toneMapping = T.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.25;
+  const scene = new T.Scene();
+  scene.background = new T.Color(0xa9dde5);
+  scene.fog = new T.FogExp2(0xb9e3e1, .008);
+  const camera = new T.PerspectiveCamera(57, 1, .12, 220);
+  function resize() {
+    renderer.setSize(innerWidth, innerHeight, false);
+    camera.aspect = innerWidth / innerHeight;
+    camera.updateProjectionMatrix();
+  }
+  addEventListener("resize", resize);
+  resize();
+  scene.add(new T.HemisphereLight(0xfff8e0, 0x87aa95, 2.25));
+  const sun = new T.DirectionalLight(0xffe5ab, 3);
+  sun.position.set(-21, 39, 17);
+  sun.target.position.set(0, 0, -6);
+  sun.castShadow = true;
+  Object.assign(sun.shadow.camera, {left:-43, right:43, top:48, bottom:-48, near:1, far:105});
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.normalBias = .045;
+  scene.add(sun, sun.target);
+
+  const V = (x=0,y=0,z=0) => new T.Vector3(x,y,z);
+  const clamp = T.MathUtils.clamp;
+  const mix = T.MathUtils.lerp;
+  const distance = (a,b) => Math.hypot(a.x-b.x,a.z-b.z);
+  const material = (color, options={}) => new T.MeshStandardMaterial({color, roughness:.78, ...options});
+  const palette = {
+    rock:material(0x526c68,{flatShading:true}), dark:material(0x304b50,{flatShading:true}),
+    cream:material(0xffdc96), brass:material(0xe89c43,{metalness:.28}),
+    wood:material(0x86563a), pale:material(0xbf8151), cloth:material(0xdd6545),
+    green:material(0x3c916c,{flatShading:true}), leaf:material(0x76aa58,{flatShading:true}),
+    aqua:material(0x25bda6), glass:material(0x337b87,{metalness:.25,roughness:.22}),
+    ink:material(0x183646), white:material(0xfff6de), octo:material(0xf28253),
+    pad:material(0xf9b87d), glow:material(0x7efce0,{emissive:0x35b6a1,emissiveIntensity:.9})
+  };
+  const boxGeo = new T.BoxGeometry(1,1,1);
+  const ballGeo = new T.SphereGeometry(1,16,12);
+  const rockGeo = new T.DodecahedronGeometry(1,0);
+  const tubeGeo = new T.CylinderGeometry(1,1,1,12);
+  const coneGeo = new T.ConeGeometry(1,1,7);
+  const ringGeo = new T.TorusGeometry(1,.115,8,24);
+  function mesh(geo, mat, parent, pos=V(), scale=V(1,1,1), shadow=true) {
+    const object = new T.Mesh(geo, mat);
+    object.position.copy(pos);
+    object.scale.copy(scale);
+    object.castShadow = shadow;
+    object.receiveShadow = shadow;
+    parent.add(object);
+    return object;
+  }
+  const box = (p,m,x,y,z,w,h,d) => mesh(boxGeo,m,p,V(x,y,z),V(w,h,d));
+  const ball = (p,m,x,y,z,w,h=w,d=w) => mesh(ballGeo,m,p,V(x,y,z),V(w,h,d));
+  function group(parent, x=0,y=0,z=0) {
+    const g = new T.Group();
+    g.position.set(x,y,z);
+    parent.add(g);
+    return g;
+  }
+
+  let seed = 9133;
+  function random() {
+    seed = (Math.imul(seed,1664525)+1013904223) >>> 0;
+    return seed / 4294967296;
+  }
+  const islandRadius = (x,z) => Math.hypot(x/26,(z+3)/47);
+  function ground(x,z) {
+    const r = islandRadius(x,z);
+    const shore = 1.1-clamp((r-.80)*6,0,2.4);
+    return shore + (Math.sin(x*.17)*Math.sin(z*.16)*.37 + .22*Math.cos(z*.28+x*.2)) * Math.max(0,1-r*r);
+  }
+  const landGeo = new T.PlaneGeometry(66,109,85,128);
+  landGeo.rotateX(-Math.PI/2);
+  landGeo.translate(0,0,-3);
+  const vert = landGeo.attributes.position;
+  const colors = [];
+  const sand = new T.Color(0xeac186), damp = new T.Color(0xa2a887),
+    grass = new T.Color(0x85ad72), shale = new T.Color(0x788a77);
+  for(let i=0;i<vert.count;i++){
+    const x=vert.getX(i),z=vert.getZ(i),y=ground(x,z);
+    vert.setY(i,y);
+    const tone=sand.clone().lerp(damp,clamp((.64-y)*2,0,1));
+    const lane=Math.abs(x-2.5*Math.sin(z*.13));
+    tone.lerp(z<-24?shale:grass,clamp((lane-2)/12,0,.78)*clamp((y-.42)*2,0,1));
+    tone.multiplyScalar(.94+random()*.12);
+    colors.push(tone.r,tone.g,tone.b);
+  }
+  landGeo.setAttribute("color",new T.Float32BufferAttribute(colors,3));
+  landGeo.computeVertexNormals();
+  mesh(landGeo,material(0xffffff,{vertexColors:true}),scene,V(),V(1,1,1),false).receiveShadow=true;
+  const oceanMat = new T.ShaderMaterial({
+    uniforms:{uTime:{value:0}},
+    vertexShader:`
+      varying vec3 at; uniform float uTime;
+      void main(){
+        vec3 p=position;
+        p.y+=.045*sin(p.x*.48+uTime*1.3)+.035*sin(p.z*.52-uTime);
+        at=p;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+      }`,
+    fragmentShader:`
+      varying vec3 at; uniform float uTime;
+      void main(){
+        float r=length(vec2(at.x/26.,(at.z+3.)/47.));
+        float ripple=sin(at.x*1.35+sin(at.z*.88-uTime)*1.6+uTime)+sin(at.z*1.5+sin(at.x*.74)*2.-uTime*.75);
+        vec3 water=mix(vec3(.09,.69,.65),vec3(.08,.45,.64),smoothstep(.96,1.9,r));
+        float foam=(1.-smoothstep(.003,.014,abs(r-.979+sin(at.z*.58+uTime)*.008)));
+        water=mix(water,vec3(.82,1.,.93),foam*.71+smoothstep(1.39,2.,ripple)*.16);
+        water=mix(water,vec3(.66,.86,.89),smoothstep(52.,145.,length(at.xz))*.85);
+        gl_FragColor=vec4(water,1.);
+      }`
+  });
+  const oceanGeo = new T.PlaneGeometry(330,330,100,100);
+  oceanGeo.rotateX(-Math.PI/2);
+  mesh(oceanGeo,oceanMat,scene,V(0,.08,0),V(1,1,1),false);
+
+  const obstacles = [];
+  const cover = [];
+  const anchors = [];
+  function rock(x,z,w,h,d,{solid=false,anchor=false,y=0,mat=palette.rock}={}) {
+    const b=mesh(rockGeo,mat,scene,V(x,ground(x,z)+h*.46+y,z),V(w,h,d));
+    b.rotation.y=random()*6;
+    b.rotation.z=(random()-.5)*.32;
+    if(solid){
+      const top=b.position.y+h*.74, radius=Math.min(w,d)*.79;
+      obstacles.push({x,z,r:radius,top});
+      cover.push({shape:new T.Sphere(V(x,b.position.y,z),Math.min(w,h,d)*.78)});
+    }
+    if(anchor){
+      const pos=V(x,ground(x,z)+h*1.16+y,z);
+      const loop=mesh(ringGeo,palette.glow,scene,pos,V(.37,.37,.37),false);
+      anchors.push({pos,loop,x,z,r:Math.min(w,d)*.79});
+    }
+    return b;
+  }
+  function palm(x,z,s){
+    const p=group(scene,x,ground(x,z),z);
+    p.scale.setScalar(s);
+    p.rotation.y=random()*6;
+    for(let i=0;i<6;i++){
+      const trunk=mesh(tubeGeo,i%2===0?palette.pale:palette.wood,p,V(i*.09,.18+i*.52,0),V(.23-i*.014,.6,.22-i*.014));
+      trunk.rotation.z=-.16;
+    }
+    for(let i=0;i<7;i++){
+      const crown=group(p,.46,3.02,0);
+      crown.rotation.y=i*2*Math.PI/7;
+      for(let j=0;j<4;j++){
+        const frond=mesh(rockGeo,i%2?palette.green:palette.leaf,crown,V(j*.44+.22,.24-j*j*.059,0),V(.61-j*.07,.13,.38-j*.055));
+        frond.rotation.z=.18-j*.19;
+      }
+    }
+    for(let i=0;i<3;i++) ball(p,palette.wood,.33+i*.16,2.86,(i-1)*.24,.17);
+  }
+  const clouds=[];
+  const cloudMat=material(0xfff4e6);
+  for(let i=0;i<12;i++){
+    const cloud=group(scene,-70+random()*140,15+random()*13,-82+random()*124);
+    for(let j=0;j<5;j++) mesh(ballGeo,cloudMat,cloud,V(j*2.3,(j%3)*.85,j%2),V(3.4,1.27+(j%3)*.49,2.6),false);
+    clouds.push({cloud,x:cloud.position.x});
+  }
+  for(const [x,z,s] of [[-13,21,1.3],[-10,27,1.05],[10,24,1.15],[14,18,.9],[-13,9,1.24],[13,7,1.08],[-16,-7,.91],[15,-12,1.12],[-14,-20,.94],[13,-26,.93],[-16,28,.8],[16,10,.84]]) palm(x,z,s);
+  for(let i=0;i<112;i++){
+    const x=(random()-.5)*48, z=-39+random()*77;
+    if(islandRadius(x,z)>.91 || Math.abs(x)<5 || (z>21&&x<0&&x>-10)) continue;
+    if(i%3===0) rock(x,z,.25+random()*.75,.3+random()*.58,.3+random()*.52);
+    else {
+      const tuft=group(scene,x,ground(x,z),z);
+      for(let j=0;j<3;j++){
+        const blade=mesh(coneGeo,j%2?palette.green:palette.leaf,tuft,V((j-1)*.13,.22+(j%2)*.08,0),V(.13,.46+j*.055,.11),false);
+        blade.rotation.z=(1-j)*.36;
+      }
+    }
+  }
+  for(const [x,z,w,h,d,a] of [[-7,14,2,2.15,1.7,1],[7,9,2,2.4,1.7,1],[-7,1,2.7,3.4,2.6,1],[8,-2,2.2,2.4,2,1],[-4,-9,1.5,2.4,1.5,1],[9,-11,2.7,3.7,2.9,1],[-10,-16,2.5,2.9,2.4,1],[-6,-23,2.4,3.5,2.1,1],[6,-25,1.8,2.4,1.75,1],[-7,-33,2.6,3.6,2.4,1],[7,-34,2.4,3.5,2.2,1]]) rock(x,z,w,h,d,{solid:true,anchor:!!a});
+  function sign(x,z,label,turn=0){
+    const g=group(scene,x,ground(x,z),z);
+    g.rotation.y=turn;
+    box(g,palette.wood,0,.55,0,.13,1.2,.14);
+    const art=document.createElement("canvas");
+    art.width=256; art.height=78;
+    const pen=art.getContext("2d");
+    pen.fillStyle="#e5b676";pen.fillRect(2,2,252,74);
+    pen.strokeStyle="#7d4c34";pen.lineWidth=6;pen.strokeRect(4,4,248,70);
+    pen.font="bold 35px Meiryo, sans-serif";pen.fillStyle="#293e32";pen.textAlign="center";pen.textBaseline="middle";
+    pen.fillText(label,128,40);
+    const tex=new T.CanvasTexture(art);tex.colorSpace=T.SRGBColorSpace;
+    const face=mesh(new T.PlaneGeometry(1.95,.6),new T.MeshBasicMaterial({map:tex,transparent:true}),g,V(0,1.19,.10),V(1,1,1),false);
+    box(g,palette.wood,0,1.19,0,1.95,.6,.17);
+    return face;
+  }
+  sign(-2.7,19,"↑ 潮だまり");sign(-2.5,5,"↑ 岩場");sign(-3.5,-18,"↑ 海食洞");
+
+  const hut=group(scene,-7,ground(-7,24),24);
+  box(hut,palette.wood,0,.17,0,5.5,.35,3.8);
+  for(const x of [-2.45,2.45])for(const z of [-1.62,1.62]) box(hut,palette.pale,x,1.48,z,.23,2.96,.24);
+  for(let i=0;i<11;i++){
+    const panel=box(hut,i%2?palette.cloth:palette.cream,-2.66+i*.53,2.91,0,.54,.17,4.27);
+    panel.rotation.x=.14;
+  }
+  for(let i=0;i<7;i++) box(hut,palette.pale,0,.52+i*.29,-1.67,4.88,.24,.16);
+  const benchPos=V(-5.15,ground(-5.15,23),23);
+  const workbench=group(scene,benchPos.x,benchPos.y,benchPos.z);
+  box(workbench,palette.wood,0,.73,0,1.65,.22,.72);
+  for(const x of [-.63,.63])for(const z of [-.25,.25])box(workbench,palette.wood,x,.32,z,.14,.63,.15);
+  box(workbench,palette.aqua,.34,.92,0,.55,.15,.31);
+  mesh(tubeGeo,palette.brass,workbench,V(-.42,1.04,0),V(.14,.46,.14));
+  sign(-5.6,26.28,"改造台",.12);
+  const buoy=group(scene,-8.62,ground(-8.62,23),23);
+  for(let i=0;i<3;i++) box(buoy,i%2?palette.cream:palette.cloth,0,.3+i*.57,0,.44,.58,.44);
+  ball(buoy,palette.glow,0,1.89,0,.21);
+  const dummyPos=V(5,ground(5,21)+1.2,21);
+  const dummy=group(scene,dummyPos.x,dummyPos.y,dummyPos.z);
+  dummy.rotation.y=Math.PI;
+  box(dummy,palette.pale,0,-.72,0,.15,1.5,.16);
+  for(let i=0;i<4;i++){
+    const r=.66-i*.154;
+    mesh(tubeGeo,i%2?palette.cloth:palette.cream,dummy,V(0,0,-.13-i*.023),V(r,.19,r)).rotation.x=Math.PI/2;
+  }
+  sign(5,22.15,"試し撃ち");
+
+  for(const [x,z,s] of [[-5,11,1.4],[-7,9,.9],[6,15,1.3],[8,16,.9],[4,13,.72]]){
+    const pool=mesh(ballGeo,material(0x59b7ab,{roughness:.3}),scene,V(x,ground(x,z)+.015,z),V(s,.038,s*.68),false);
+    pool.rotation.y=random()*6;
+  }
+  // The wide, open cave mouth leaves enough room to circle the boss.
+  for(const side of [-1,1]){
+    for(let i=0;i<5;i++){
+      rock(side*(7.3+Math.sin(i)*1.4),-25-i*3.28,3.4,4.7+(i%2),3.05,{solid:true,mat:palette.dark});
+      rock(side*(7.7+Math.sin(i)*1.4),-25-i*3.28,3.35,2.8,2.9,{y:4.2,mat:palette.rock});
+    }
+  }
+  for(let i=0;i<7;i++) rock(-7+i*2.35,-42+.17*(i-3)**2,2.25,4.3,2.65,{solid:true,mat:palette.dark});
+  for(let i=0;i<7;i++) rock(-7+i*2.35,-27,2.38,1.6,2.05,{y:5.4+Math.sin(i/6*Math.PI)*.52,mat:palette.dark});
+  for(const [x,z,w,h,d] of [[-4,-32,4.7,1.9,4.2],[3.8,-33,4.5,1.7,4.4],[0,-39,6.6,1.9,3.25]]){
+    rock(x,z,w,h,d,{y:5.5,mat:palette.dark});
+  }
+  for(const [x,z] of [[-6,-28],[6,-28],[-6,-38],[6,-38]]) {
+    const pos=V(x,ground(x,z)+.57,z);
+    mesh(new T.OctahedronGeometry(.65),palette.glow,scene,pos,V(.61,1.12,.63));
+  }
+
+  const hero=group(scene,0,ground(0,25),25);
+  const body=group(hero,0,.87,0);
+  ball(body,palette.octo,0,.36,0,.63,.71,.56);
+  box(body,palette.ink,0,.42,-.53,.94,.20,.14);
+  for(const x of [-.255,.255]){
+    ball(body,palette.brass,x,.46,-.50,.295,.25,.12);
+    ball(body,palette.glass,x,.46,-.588,.233,.184,.079);
+    ball(body,palette.white,x-.065,.525,-.651,.049,.064,.021);
+  }
+  ball(body,palette.ink,0,.12,-.525,.105,.045,.05);
+  const arms=[];
+  for(let i=0;i<8;i++){
+    const a=group(hero,0,.45,0);
+    a.rotation.y=i*Math.PI/4;
+    ball(a,palette.octo,0,-.18,.42,.211,.202,.52);
+    ball(a,palette.octo,0,-.27,.76,.138,.12,.21);
+    for(let j=0;j<2;j++) ball(a,palette.pad,0,-.294,.46+j*.18,.08,.065,.08);
+    arms.push(a);
+  }
+  const tank=mesh(tubeGeo,palette.brass,body,V(0,.18,.57),V(.31,.74,.31));
+  tank.rotation.z=-.17;
+  ball(body,palette.brass,0,.525,.57,.304,.14,.304);
+  ball(body,palette.aqua,0,.18,.854,.18,.26,.049);
+  box(body,palette.pale,0,-.07,.59,.63,.12,.41);
+  const gun=group(body,.64,-.08,-.25);
+  box(gun,palette.brass,0,0,-.18,.25,.26,.54);
+  box(gun,palette.aqua,0,.1,-.10,.29,.17,.34);
+  mesh(tubeGeo,palette.dark,gun,V(0,0,-.47),V(.1,.33,.1)).rotation.x=Math.PI/2;
+  const muzzle=group(gun,0,0,-.64);
+
+  // Game state and durable rewards.
+  const weapons = {
+    salt:{name:"しお鉄砲",slot:"main",desc:"水弾を連射 ／ 強化で三方向",cost:2},
+    pump:{name:"波押しポンプ",slot:"main",desc:"近くの敵を押し返す ／ 強化で幅が拡大",cost:2},
+    charge:{name:"潮撃ち筒",slot:"main",desc:"左クリック長押しで蓄力 ／ 強化で短縮",cost:2},
+    float:{name:"くっつき浮き玉",slot:"sub",desc:"時間差で敵を転がす ／ 強化で範囲が拡大",cost:2},
+    net:{name:"あわ網投げ",slot:"sub",desc:"泡の網で足止め ／ 強化で範囲が拡大",cost:2},
+    hook:{name:"吸盤フック",slot:"sub",desc:"敵を引き寄せる ／ 強化でフジツボをはがす",cost:2}
+  };
+  const storageKey="tako-treasure-island-v1";
+  const zoneSpecs=[
+    {id:"pool",name:"潮だまり",x:0,z:11,parts:4,plans:["pump"],foes:[["urchin",-1.8,13.15],["urchin",2.5,11.8]]},
+    {id:"ledge",name:"岩場の入口",x:2,z:.2,parts:4,plans:["net","charge"],foes:[["crab",2,2.55],["boom",-1,3.1],["barnacle",6.1,-.5,1.65]]},
+    {id:"reef",name:"岩場の奥",x:-1.5,z:-13.7,parts:4,plans:["hook"],foes:[["crab",-.8,-10.9],["boom",2.6,-12.55],["urchin",-4,-12],["barnacle",6.85,-11,2.1]]},
+    {id:"cave",name:"海食洞",x:0,z:-39.1,parts:0,plans:[],foes:[["boss",0,-33.3]]}
+  ];
+  function loadProgress() {
+    const initial={opened:[],owned:["salt","float"],upgraded:[],parts:0,main:"salt",sub:"float"};
+    try {
+      const raw=JSON.parse(localStorage.getItem(storageKey));
+      if(!raw) return initial;
+      const opened=zoneSpecs.filter(zone=>raw.opened?.includes?.(zone.id)).map(zone=>zone.id);
+      const earned=new Set(["salt","float",...zoneSpecs.filter(z=>opened.includes(z.id)).flatMap(z=>z.plans)]);
+      const owned=[...earned].filter(id=>initial.owned.includes(id)||raw.owned?.includes?.(id));
+      const upgraded=owned.filter(id=>raw.upgraded?.includes?.(id));
+      return {opened,owned,upgraded,parts:Math.max(0,Number.isFinite(raw.parts)?raw.parts:0),
+        main:owned.includes(raw.main)&&weapons[raw.main].slot==="main"?raw.main:"salt",
+        sub:owned.includes(raw.sub)&&weapons[raw.sub].slot==="sub"?raw.sub:"float"};
+    } catch { return initial; }
+  }
+  const progress=loadProgress();
+  let storageNotice=false;
+  function save(){
+    try {localStorage.setItem(storageKey,JSON.stringify(progress));}
+    catch {
+      if(!storageNotice){storageNotice=true;setTimeout(()=>notify("このブラウザでは進行の自動保存を利用できません。"),150);}
+    }
+  }
+  const upgraded=id=>progress.upgraded.includes(id);
+  const unlockedPlans=()=>zoneSpecs.filter(z=>progress.opened.includes(z.id)).flatMap(z=>z.plans);
+  let state="title", started=false, time=0, hp=100, hitUntil=0, toastUntil=0;
+  let yaw=0,pitch=.16, vertical=0, grounded=true, grapple=null, mainReady=0, subReady=0, nextGrapple=0;
+  let trigger=false, charging=null, near=null;
+  let aimPoint=V(), aimDir=V(0,0,-1);
+  const keys=new Set();
+  const bonusColor=material(0xffd075,{emissive:0xff9d42,emissiveIntensity:.38});
+  const zones=[];
+  for(const spec of zoneSpecs){
+    const g=group(scene,spec.x,ground(spec.x,spec.z),spec.z);
+    const k=spec.id==="cave"?1.47:1;
+    g.scale.setScalar(k);
+    box(g,palette.wood,0,.31,0,1.38,.62,.86);
+    for(const x of [-.53,.53]) box(g,palette.brass,x,.31,.02,.115,.65,.89);
+    box(g,palette.pale,0,.37,.44,1.21,.25,.047);
+    const lid=group(g,0,.63,-.44);
+    box(lid,palette.pale,0,.122,.44,1.40,.245,.89);
+    for(const x of [-.53,.53])box(lid,palette.brass,x,.145,.44,.11,.30,.91);
+    const clasp=box(g,palette.brass,0,.58,.476,.27,.29,.075);
+    ball(g,palette.ink,0,.58,.519,.046,.061,.022);
+    const emblem=mesh(new T.OctahedronGeometry(.26),bonusColor,g,V(0,1.8,0),V(.64,1,.64),false);
+    const glow=mesh(ringGeo,palette.brass,g,V(0,.025,0),V(1.15,1.15,.12),false);
+    glow.rotation.x=-Math.PI/2;
+    const opened=progress.opened.includes(spec.id);
+    let crown=null;
+    if(spec.id==="cave"){
+      crown=group(g,0,.88,0);
+      mesh(tubeGeo,palette.brass,crown,V(),V(.34,.09,.34));
+      for(let i=0;i<6;i++){
+        const angle=i*Math.PI/3;
+        mesh(coneGeo,palette.brass,crown,V(Math.sin(angle)*.29,.15,Math.cos(angle)*.29),V(.13,.32,.13));
+      }
+      mesh(new T.OctahedronGeometry(.16),palette.glow,crown,V(0,.19,.31),V(.65,1,.46));
+      crown.visible=opened;
+    }
+    zones.push({...spec,g,lid,clasp,emblem,glow,crown,opened,ready:false,remaining:0});
+    lid.rotation.x=opened?-1.4:0;
+  }
+  const enemies=[];
+  const enemyData={
+    urchin:{health:42,r:.69,c:0x6b5798},
+    boom:{health:27,r:.57,c:0xe7694b},
+    crab:{health:52,r:.86,c:0xad5944},
+    barnacle:{health:36,r:.50,c:0x648b89},
+    boss:{health:280,r:1.48,c:0x443e69}
+  };
+  function enemyModel(kind,g){
+    const scale=enemyData[kind].r;
+    const bodyMat=material(enemyData[kind].c,{flatShading:true});
+    const core=group(g);
+    core.scale.setScalar(scale);
+    const anim={core,bodyMat,claws:[],lids:[]};
+    if(kind==="crab"){
+      ball(core,bodyMat,0,0,0,1,.66,.72);
+      for(const side of [-1,1]){
+        for(let j=0;j<3;j++){
+          const leg=box(core,bodyMat,side*.88,-.31,j*.31-.28,.67,.10,.145);
+          leg.rotation.z=side*-.31;
+        }
+        const claw=group(core,side*.62,-.05,-.64);
+        ball(claw,bodyMat,side*.22,.1,-.22,.51,.53,.35);
+        const tip=mesh(coneGeo,bodyMat,claw,V(side*.27,.46,-.40),V(.29,.68,.21));
+        tip.rotation.z=-side*.46;
+        anim.claws.push(claw);
+      }
+    } else if(kind==="barnacle"){
+      ball(core,palette.dark,0,0,.28,.96,.93,.79);
+      ball(core,palette.aqua,0,0,-.11,.57,.58,.5);
+      for(const side of [-1,1]){
+        const shell=group(core,side*.37,0,-.22);
+        mesh(rockGeo,bodyMat,shell,V(0,0,0),V(.53,1,.59));
+        anim.lids.push(shell);
+      }
+    } else {
+      ball(core,bodyMat,0,0,0,1,.88,1);
+      const n=kind==="boss"?27:17;
+      for(let i=0;i<n;i++){
+        const y=1-2*(i+.5)/n,angle=i*2.39996,rad=Math.sqrt(1-y*y);
+        const dir=V(Math.cos(angle)*rad,y,Math.sin(angle)*rad);
+        if(dir.z<-.61 && Math.abs(dir.x)<.69 && y<.4&&y>-.52) continue;
+        const spike=mesh(coneGeo,bodyMat,core,dir.clone().multiplyScalar(.99),V(.16,.66,.16));
+        spike.quaternion.setFromUnitVectors(V(0,1,0),dir);
+      }
+      if(kind==="boss"){
+        mesh(tubeGeo,palette.brass,core,V(0,.91,0),V(.54,.17,.54));
+        for(let i=0;i<7;i++){
+          const angle=i*Math.PI*2/7;
+          mesh(coneGeo,palette.brass,core,V(.47*Math.cos(angle),1.16,.47*Math.sin(angle)),V(.225,.50,.225));
+        }
+        mesh(new T.OctahedronGeometry(.28),palette.cloth,core,V(0,1.14,-.45),V(.68,1,.58));
+      }
+    }
+    for(const x of [-.25,.25]) {
+      ball(core,palette.cream,x,.17,-.76,.19,.22,.127);
+      ball(core,palette.ink,x,.155,-.858,.078,.122,.043);
+    }
+    anim.weak=ball(core,palette.glow,0,-.54,-.42,.46,.24,.37);
+    anim.weak.visible=false;
+    return anim;
+  }
+  function populate(){
+    for(const e of enemies){
+      e.model.core.traverse(object=>{
+        if(object.isMesh&&object.geometry!==boxGeo&&object.geometry!==tubeGeo&&object.geometry!==ballGeo&&object.geometry!==rockGeo&&object.geometry!==coneGeo) object.geometry.dispose();
+      });
+      e.model.bodyMat.dispose();
+      e.g.removeFromParent();
+    }
+    enemies.length=0;
+    for(const z of zones){
+      z.ready=z.opened;
+      z.remaining=z.opened?0:z.foes.length;
+      if(z.opened) continue;
+      for(const [kind,x,depth,elev=0] of z.foes){
+        const stats=enemyData[kind];
+        const g=group(scene,x,ground(x,depth)+stats.r+elev,depth);
+        const model=enemyModel(kind,g);
+        enemies.push({kind,zone:z,g,model,stats,home:V(x,0,depth),elev,hp:stats.health,
+          phase:"idle",until:0,next:0,stun:0,root:0,hit:0,dead:false,angle:0,dir:V(),push:V(),fall:0});
+      }
+    }
+  }
+  populate();
+
+  // Sound is generated locally and enabled by the first click.
+  let audio=null;
+  function enableSound(){
+    try {audio ||= new AudioContext();if(audio.state==="suspended") audio.resume().catch(()=>{});}catch{}
+  }
+  function sound(type){
+    if(!audio||audio.state!=="running") return;
+    const info={shot:[460,225,.095,.035,"sine"],hit:[280,530,.09,.065,"triangle"],
+      bubble:[175,510,.23,.08,"sine"],hurt:[160,70,.26,.12,"triangle"],
+      ping:[640,960,.22,.075,"sine"],warn:[260,360,.19,.055,"triangle"],
+      clear:[392,780,.45,.08,"triangle"],guard:[145,185,.09,.048,"triangle"]}[type];
+    const now=audio.currentTime, oscillator=audio.createOscillator(), gain=audio.createGain();
+    oscillator.type=info[4];
+    oscillator.frequency.setValueAtTime(info[0],now);
+    oscillator.frequency.exponentialRampToValueAtTime(info[1],now+info[2]);
+    gain.gain.setValueAtTime(info[3],now);
+    gain.gain.exponentialRampToValueAtTime(.001,now+info[2]);
+    oscillator.connect(gain).connect(audio.destination);
+    oscillator.start(now);oscillator.stop(now+info[2]);
+  }
+  const particles=[],effects=[],bolts=[],traps=[];
+  const dotMats=new Map();
+  function fxMat(color){
+    if(!dotMats.has(color)) dotMats.set(color,new T.MeshBasicMaterial({color}));
+    return dotMats.get(color);
+  }
+  function puff(pos,color,count=9,speed=4){
+    for(let i=0;i<count;i++){
+      const s=.045+random()*.09;
+      const g=mesh(rockGeo,fxMat(color),scene,pos,V(s,s,s),false);
+      particles.push({g,v:V((random()-.5)*speed,random()*speed*.85+.3,(random()-.5)*speed),until:time+.32+random()*.35});
+    }
+  }
+  function wave(pos,color,max,duration=.45){
+    const g=mesh(ringGeo,fxMat(color),scene,pos,V(.1,.1,.1),false);
+    g.rotation.x=-Math.PI/2;
+    effects.push({g,max,duration,born:time,until:time+duration,ring:true});
+  }
+  function beam(from,to,color,duration=.12,width=.043){
+    const delta=to.clone().sub(from);
+    const g=mesh(tubeGeo,fxMat(color),scene,from.clone().lerp(to,.5),V(width,delta.length(),width),false);
+    g.quaternion.setFromUnitVectors(V(0,1,0),delta.normalize());
+    effects.push({g,until:time+duration});
+    return g;
+  }
+  function resetTransient(){
+    for(const list of [particles,effects,bolts,traps]){
+      for(const item of list)item.g.removeFromParent();
+      list.length=0;
+    }
+  }
+  function notify(message,duration=3.1){
+    const el=byId("toast");
+    el.textContent=message;
+    el.hidden=false;
+    toastUntil=time+duration;
+  }
+  function damage(amount){
+    if(time<hitUntil||state!=="playing") return;
+    hp=Math.max(0,hp-amount);
+    hitUntil=time+.82;
+    sound("hurt");
+    if(hp===0){
+      spawnAtBase();
+      populate();
+      resetTransient();
+      notify("アジトで回復した。開けた宝箱の中身は持ち帰った。",4);
+    }
+  }
+  function spawnAtBase(){
+    hero.position.set(0,ground(0,25),25);
+    hp=100;yaw=0;pitch=.16;vertical=0;grounded=true;grapple=null;
+    hitUntil=time+.95;mainReady=time;subReady=time;
+    trigger=false;charging=null;
+    camera.position.set(0,5.2,32);
+  }
+  function defeat(e){
+    if(e.dead) return;
+    e.dead=true;
+    e.g.visible=false;
+    e.zone.remaining--;
+    puff(e.g.position,e.kind==="boom"?0xffc078:0x92efce,e.kind==="boss"?30:14,6);
+    if(!e.zone.remaining&&!e.zone.opened){
+      e.zone.ready=true;
+      sound("clear");
+      notify(e.kind==="boss"?"宝冠ウニを撃破！ 大宝の鍵が外れた":"宝箱の鍵が外れた");
+    }
+  }
+  function hitEnemy(e,amount,dir,{forced=false,stagger=0}={}){
+    if(e.dead) return;
+    const front=V(-Math.sin(e.angle),0,-Math.cos(e.angle));
+    const incoming=dir.clone().negate().setY(0).normalize();
+    const vulnerable=e.stun>time||e.phase==="recover"||e.phase==="open"||
+      (e.kind==="crab"&&(e.phase==="warn"||e.phase==="charge"));
+    const guarded=!forced&&!vulnerable&&(
+      (e.kind==="crab"&&front.dot(incoming)>.30)||
+      e.kind==="barnacle"||e.kind==="boss"
+    );
+    if(guarded){
+      puff(e.g.position,0xd8e6dc,3,2);
+      sound("guard");
+      return;
+    }
+    e.hp-=amount*(e.stun>time?1.27:1);
+    e.hit=time+.12;
+    e.stun=Math.max(e.stun,time+stagger);
+    puff(e.g.position,0x6efadf,5,3);
+    sound("hit");
+    if(e.hp<=0) defeat(e);
+  }
+  function shock(e){
+    const origin=e.g.position.clone(), radius=3.65;
+    defeat(e);
+    wave(V(origin.x,ground(origin.x,origin.z)+.13,origin.z),0xffa966,radius,.4);
+    puff(origin,0xffb671,22,8);
+    sound("bubble");
+    for(const other of enemies){
+      if(other===e||other.dead||distance(origin,other.g.position)>radius) continue;
+      hitEnemy(other,other.kind==="boss"?12:23,other.g.position.clone().sub(origin).normalize(),{forced:true,stagger:2});
+    }
+    if(distance(origin,hero.position)<radius&&hero.position.y<ground(hero.position.x,hero.position.z)+1.65) damage(29);
+  }
+
+  function obstructed(pos,r=.38){
+    if(islandRadius(pos.x,pos.z)>.947)return true;
+    return obstacles.some(o=>Math.hypot(pos.x-o.x,pos.z-o.z)<o.r+r&&pos.y<o.top-.08);
+  }
+  function nudge(pos,dx,dz,r){
+    const next=pos.clone();
+    next.x+=dx;
+    if(!obstructed(next,r))pos.x=next.x;
+    next.copy(pos);next.z+=dz;
+    if(!obstructed(next,r))pos.z=next.z;
+  }
+  function moveEnemy(e,dir,speed,dt){
+    const p=e.g.position;
+    if(e.elev>0&&!e.fall) return false;
+    const base=V(p.x,ground(p.x,p.z)+.22,p.z);
+    nudge(base,dir.x*speed*dt,dir.z*speed*dt,e.stats.r*.55);
+    const changed=distance(base,p)>.006;
+    p.x=base.x;p.z=base.z;
+    return changed;
+  }
+  function enemyBolt(e,dir){
+    const pos=e.g.position.clone().addScaledVector(dir,.62);
+    const g=mesh(ballGeo,fxMat(0xffad80),scene,pos,V(.15,.15,.15),false);
+    bolts.push({g,dir,until:time+2.5,speed:10.7});
+  }
+  function updateEnemies(dt){
+    for(const e of enemies){
+      if(e.dead) continue;
+      const p=e.g.position,kind=e.kind,dist=distance(hero.position,p);
+      const to=hero.position.clone().sub(p).setY(0).normalize();
+      const active=dist<(kind==="boss"?15:11.5)&&distance(hero.position,e.home)<(kind==="boss"?17:18);
+      const stunned=e.stun>time, rooted=e.root>time;
+      const anim=e.model;
+      if(e.fall>0)e.elev=Math.max(0,e.elev-dt*4);
+      const floor=ground(p.x,p.z);
+      p.y=floor+e.stats.r*.88+e.elev+(kind==="barnacle"?0:Math.sin(time*8+e.home.x)*.072);
+      if(stunned && e.phase!=="recover"){
+        e.phase="recover"; e.until=e.stun; e.next=e.stun+.55;
+      }
+      if(!stunned&&!rooted){
+        if(e.phase==="warn" && time>=e.until){
+          if(kind==="boom"){shock(e);if(e.dead) continue;}
+          if(kind==="barnacle"){
+            e.phase="open";e.until=time+.88;e.next=time+2.7;
+            enemyBolt(e,hero.position.clone().add(V(0,.67,0)).sub(p).normalize());
+          } else if(kind==="crab"){
+            e.phase="charge";e.until=time+.40;e.next=time+2.7;
+          } else {
+            e.phase="charge";e.until=time+(kind==="boss"?1.45:.68);
+          }
+        }
+        if(e.phase==="charge"){
+          const speed=kind==="boss"?13:kind==="crab"?5.2:8.4;
+          const moved=moveEnemy(e,e.dir,speed,dt);
+          if(dist<e.stats.r+.64 && hero.position.y-floor<(kind==="boss"?2.3:1.37)){
+            damage(kind==="boss"?33:kind==="crab"?18:16);
+            if(e.phase!=="charge") continue;
+          }
+          if(!moved||time>=e.until||distance(p,e.home)>(kind==="boss"?11:9)){
+            e.phase="recover";
+            e.until=time+(kind==="boss"?2.55:1.05);
+            e.next=e.until+.32;
+            wave(V(p.x,floor+.13,p.z),0xdcc38d,e.stats.r+1.2,.27);
+          }
+        }
+        if((e.phase==="recover"||e.phase==="open")&&time>=e.until)e.phase="idle";
+        if(e.phase==="idle"){
+          const homeDist=distance(p,e.home);
+          if(active||kind==="barnacle"){
+            e.angle=Math.atan2(-to.x,-to.z);
+            const range={boom:2.1,urchin:6.3,crab:2.55,barnacle:11,boss:13}[kind];
+            if(active&&dist<range&&time>=e.next){
+              e.phase="warn";
+              e.until=time+({boom:1.25,urchin:.56,crab:.58,barnacle:.55,boss:1.07}[kind]);
+              e.dir.copy(to);
+              if(kind==="boom"||kind==="boss")sound("warn");
+            }else if(kind!=="barnacle"&&dist>1.2&&homeDist<9){
+              moveEnemy(e,to,kind==="boom"?3.12:kind==="boss"?1.85:kind==="crab"?1.5:2.25,dt);
+            }
+          } else if(kind!=="barnacle"){
+            const desired=e.home.clone();
+            desired.x+=kind==="boss"?0:Math.sin(time*.7+e.home.z)*1.08;
+            desired.z+=Math.cos(time*.7+e.home.x)*.72;
+            if(distance(desired,p)>.18){
+              const heading=desired.sub(p).setY(0).normalize();
+              e.angle=Math.atan2(-heading.x,-heading.z);
+              moveEnemy(e,heading,1.15,dt);
+            }
+          }
+        }
+      }
+      if(e.push.lengthSq()>.025){
+        moveEnemy(e,e.push.clone().normalize(),e.push.length(),dt);
+        e.push.multiplyScalar(Math.exp(-dt*6.5));
+      }
+      e.g.rotation.y=e.angle;
+      anim.core.rotation.x=mix(anim.core.rotation.x,stunned?-1.15:e.phase==="charge"&&kind!=="crab"?time*15%(Math.PI*2):0,Math.min(1,dt*(stunned?9:13)));
+      const blink=e.phase==="warn"&&Math.sin(time*26)>-.15;
+      anim.core.scale.setScalar(e.stats.r*(blink?1.095:1));
+      anim.bodyMat.emissive.setHex(e.hit>time?0x82c8b4:blink?0xff6b26:0x000000);
+      anim.bodyMat.emissiveIntensity=e.hit>time?.75:blink?.52:0;
+      anim.weak.visible=stunned||e.phase==="recover";
+      for(let i=0;i<anim.claws.length;i++){
+        const open=e.phase==="warn"||e.phase==="charge"||e.phase==="recover"||stunned;
+        anim.claws[i].rotation.y=mix(anim.claws[i].rotation.y,(i===0?-1:1)*(open?.87:.11),dt*9);
+      }
+      for(let i=0;i<anim.lids.length;i++){
+        anim.lids[i].position.x=mix(anim.lids[i].position.x,(i===0?-1:1)*(e.phase==="open"||stunned?.82:.37),dt*13);
+      }
+    }
+  }
+
+  const aimRay=new T.Ray(), sphere=new T.Sphere(), screen=V(), targetScratch=V();
+  function rayHit(origin,dir,max,includeDummy=true){
+    aimRay.set(origin,dir);
+    let chosen=null, best=max;
+    for(const obstacle of cover){
+      const hit=aimRay.intersectSphere(obstacle.shape,targetScratch);
+      if(hit&&hit.distanceTo(origin)<best&&hit.distanceTo(origin)>.12)best=hit.distanceTo(origin);
+    }
+    for(const e of enemies){
+      if(e.dead) continue;
+      sphere.set(e.g.position,e.stats.r*(e.kind==="boss"?1.10:1.15));
+      const impact=aimRay.intersectSphere(sphere,targetScratch);
+      if(impact&&impact.distanceTo(origin)<best){
+        best=impact.distanceTo(origin);
+        chosen=e;
+      }
+    }
+    if(includeDummy){
+      sphere.set(dummyPos,.68);
+      const hit=aimRay.intersectSphere(sphere,targetScratch);
+      if(hit&&hit.distanceTo(origin)<best){best=hit.distanceTo(origin);chosen=dummy;}
+    }
+    return {target:chosen,pos:origin.clone().addScaledVector(dir,best),distance:best};
+  }
+  function findGround(origin,dir,max){
+    for(let d=.55;d<=max;d+=.32){
+      const point=origin.clone().addScaledVector(dir,d);
+      const h=ground(point.x,point.z);
+      if(point.y<=h+.08){point.y=h+.10;return point;}
+    }
+    const end=origin.clone().addScaledVector(dir,max);
+    end.y=ground(end.x,end.z)+.10;
+    return end;
+  }
+  function attackRay(dir,range,amount,color,width=.046){
+    const from=muzzle.getWorldPosition(V());
+    const hit=rayHit(from,dir,range);
+    beam(from,hit.pos,color,.10,width);
+    puff(hit.pos,color,hit.target?3:1,2.8);
+    if(hit.target===dummy){dummy.rotation.x=-.23;sound("ping");}
+    else if(hit.target) hitEnemy(hit.target,amount,dir);
+  }
+  function shotDirection(){
+    return aimPoint.clone().sub(muzzle.getWorldPosition(V())).normalize();
+  }
+  function fireMain(released=false){
+    if(state!=="playing")return;
+    const id=progress.main, boosted=upgraded(id), dir=shotDirection();
+    if(id==="charge"){
+      if(!released){
+        if(charging===null&&time>=mainReady){charging=time;sound("bubble");}
+        return;
+      }
+      if(charging===null) return;
+      const strength=clamp((time-charging)/(boosted?.58:.97),0,1);
+      charging=null;
+      mainReady=time+.43;
+      sound("shot");
+      attackRay(dir,27,10+strength*55,0x9afef0,.075+.1*strength);
+      return;
+    }
+    if(released||time<mainReady)return;
+    mainReady=time+(id==="pump"?.48:.16);
+    sound("shot");
+    if(id==="salt"){
+      attackRay(dir,19,boosted?14:15,0x7ef8f4);
+      if(boosted) for(const sign of [-1,1])attackRay(dir.clone().applyAxisAngle(V(0,1,0),sign*.13),17,7,0x7ef8f4,.035);
+    }else{
+      const origin=muzzle.getWorldPosition(V()), width=boosted?.59:.39;
+      let struckDummy=false;
+      for(let i=-3;i<=3;i++){
+        const spread=dir.clone().applyAxisAngle(V(0,1,0),(i/3)*width);
+        const impact=rayHit(origin,spread,6.3);
+        beam(origin,impact.pos,0x7df1d1,.15,.066);
+        struckDummy||=impact.target===dummy;
+      }
+      if(struckDummy){dummy.rotation.x=-.26;sound("ping");}
+      for(const e of enemies){
+        const offset=e.g.position.clone().sub(origin);
+        const range=offset.length(), direction=offset.normalize();
+        if(e.dead||range>6.3||direction.dot(dir)<Math.cos(width+.12))continue;
+        if(rayHit(origin,direction,range+.1,false).target!==e)continue;
+        hitEnemy(e,19,direction);
+        if(e.kind!=="boss"){
+          e.push.copy(direction).setY(0).multiplyScalar(10);
+          if(e.kind==="boom"&&e.phase==="warn") e.until=Math.max(e.until,time+.26);
+        }
+      }
+    }
+  }
+  function fireSub(){
+    if(state!=="playing"||time<subReady)return;
+    const id=progress.sub,boosted=upgraded(id),from=muzzle.getWorldPosition(V()),dir=shotDirection();
+    subReady=time+({float:2.15,net:3.5,hook:1.75}[id]);
+    sound("bubble");
+    const hit=rayHit(from,dir,id==="hook"?14:9.1,id==="hook");
+    if(id==="hook"){
+      beam(from,hit.pos,0xbaf9d5,.30,.08);
+      const e=hit.target;
+      if(e===dummy){dummy.rotation.x=.28;sound("ping");return;}
+      if(e&&e.kind!=="boss"&&(e.kind!=="barnacle"||boosted)){
+        e.push.copy(hero.position).sub(e.g.position).setY(0).normalize().multiplyScalar(16);
+        if(e.kind==="barnacle"&&boosted)e.fall=1;
+        hitEnemy(e,11,dir,{forced:true,stagger:1.55});
+      }
+      return;
+    }
+    const landing=id==="float"&&hit.target?hit.target.g.position.clone():findGround(from,dir,Math.min(9.1,hit.distance));
+    const radius=id==="float"?(boosted?4.15:3.15):(boosted?3.5:2.45);
+    const g=mesh(id==="float"?ballGeo:ringGeo,fxMat(id==="float"?0xffca7c:0x91dafe),scene,
+      from,V(.19,.19,.19),false);
+    if(id==="net")g.rotation.x=-Math.PI/2;
+    traps.push({id,g,from,to:landing,attached:id==="float"?hit.target:null,radius,
+      born:time,burst:time+(id==="float"?.87:.28),expire:time+4.4});
+    if(hit.target===null&&landing.distanceTo(dummyPos)<1.25)dummy.rotation.x=-.25;
+  }
+  function tickTransient(dt){
+    for(let i=traps.length-1;i>=0;i--){
+      const trap=traps[i],{g,id}=trap;
+      if(trap.attached&&!trap.attached.dead)trap.to.copy(trap.attached.g.position).add(V(0,.25,0));
+      const f=clamp((time-trap.born)/.27,0,1);
+      g.position.copy(trap.from).lerp(trap.to,f);
+      g.position.y+=Math.sin(f*Math.PI)*.54;
+      if(id==="float"){
+        g.scale.setScalar(.17+Math.max(0,(time-trap.born))*.44);
+        if(time>=trap.burst){
+          wave(V(g.position.x,ground(g.position.x,g.position.z)+.17,g.position.z),0xffd88c,trap.radius);
+          puff(g.position,0xffdf9b,16,6.5);sound("bubble");
+          for(const e of enemies){
+            if(e.dead||distance(g.position,e.g.position)>trap.radius||
+              Math.abs(g.position.y-e.g.position.y)>2.6)continue;
+            hitEnemy(e,9,V(0,0,-1),{forced:true,stagger:e.kind==="boss"?3:2.1});
+          }
+          if(distance(trap.to,dummyPos)<trap.radius){dummy.rotation.x=-.24;sound("ping");}
+          g.removeFromParent();traps.splice(i,1);
+        }
+      } else if(time>=trap.burst){
+        g.scale.set(trap.radius,trap.radius,.20);
+        for(const e of enemies){
+          if(e.dead||e.elev>.65||distance(g.position,e.g.position)>trap.radius||e.root>time)continue;
+          e.root=time+(e.kind==="boss"?.65:1.55);
+          if(e.kind!=="boss"){
+            e.phase="recover";e.until=e.root;
+            e.next=e.root+.25;
+          }
+          puff(e.g.position,0x91dafe,3,2);
+          trap.expire=Math.min(trap.expire,time+.92);
+        }
+        if(time>=trap.expire){g.removeFromParent();traps.splice(i,1);}
+      }
+    }
+    for(let i=bolts.length-1;i>=0;i--){
+      const bolt=bolts[i], p=bolt.g.position;
+      p.addScaledVector(bolt.dir,dt*bolt.speed);
+      const contact=p.distanceToSquared(hero.position.clone().add(V(0,.68,0)))<.58;
+      if(contact||time>=bolt.until||p.y<ground(p.x,p.z)){
+        bolt.g.removeFromParent();bolts.splice(i,1);
+        if(contact){damage(13);if(!bolts.length) break;}
+      }
+    }
+    for(let i=particles.length-1;i>=0;i--){
+      const part=particles[i];
+      if(time>=part.until){part.g.removeFromParent();particles.splice(i,1);continue;}
+      part.v.y-=dt*6.7;
+      part.g.position.addScaledVector(part.v,dt);
+      part.g.scale.multiplyScalar(Math.exp(-dt*1.3));
+    }
+    for(let i=effects.length-1;i>=0;i--){
+      const item=effects[i];
+      if(time>=item.until){item.g.removeFromParent();effects.splice(i,1);continue;}
+      if(item.ring){
+        const fraction=(time-item.born)/item.duration;
+        const s=item.max*Math.max(.1,fraction);
+        item.g.scale.set(s,s,.30*(1-fraction));
+      }
+    }
+  }
+
+  function getAnchor(){
+    let chosen=null,best=.21;
+    for(const a of anchors){
+      if(a.pos.distanceTo(hero.position)>14||a.pos.distanceTo(hero.position)<1.7) continue;
+      const ahead=a.pos.clone().sub(camera.position).dot(aimDir);
+      if(ahead<=0)continue;
+      screen.copy(a.pos).project(camera);
+      const off=Math.hypot(screen.x*camera.aspect,screen.y);
+      if(off<best){best=off;chosen=a;}
+    }
+    return chosen;
+  }
+  function pullToAnchor(){
+    const anchor=getAnchor();
+    if(!anchor||time<nextGrapple)return;
+    const way=hero.position.clone().sub(anchor.pos).setY(0).normalize();
+    const point=anchor.pos.clone().addScaledVector(way,anchor.r+.57);
+    const floor=ground(point.x,point.z);
+    point.y=floor+.17;
+    grapple={point,hook:anchor.pos.clone(),end:time+.66};
+    nextGrapple=time+1;
+    vertical=0;
+    hitUntil=Math.max(hitUntil,time+.53);
+    sound("bubble");
+  }
+  function tickPlayer(dt){
+    const p=hero.position;
+    const forward=V(-Math.sin(yaw),0,-Math.cos(yaw));
+    const right=V(Math.cos(yaw),0,-Math.sin(yaw));
+    const move=forward.clone().multiplyScalar(Number(keys.has("KeyW"))-Number(keys.has("KeyS")))
+      .addScaledVector(right,Number(keys.has("KeyD"))-Number(keys.has("KeyA")));
+    const walking=move.lengthSq()>0;
+    const speed=charging===null?6.45:4.15;
+    if(grapple){
+      const delta=grapple.point.clone().sub(p).setY(0);
+      if(delta.length()<.29||time>=grapple.end)grapple=null;
+      else {
+        delta.normalize();
+        nudge(p,delta.x*20*dt,delta.z*20*dt,.39);
+        p.y=Math.max(p.y,ground(p.x,p.z)+.29);
+        beam(p.clone().add(V(.34,.65,0)),grapple.hook,0xfaa978,.04,.069);
+      }
+    }else if(walking){
+      move.normalize();
+      nudge(p,move.x*speed*dt,move.z*speed*dt,.38);
+    }
+    const y=ground(p.x,p.z);
+    if(!grapple){
+      vertical-=dt*17;
+      p.y+=vertical*dt;
+      grounded=p.y<=y;
+      if(grounded){p.y=y;vertical=0;}
+    }
+    hero.rotation.y=yaw;
+    body.position.y=.87+(walking?Math.sin(time*15)*.069:Math.sin(time*4)*.029);
+    for(let i=0;i<arms.length;i++)arms[i].rotation.x=Math.sin(time*(walking?15:4)+i*1.13)*(walking?.33:.08);
+    gun.rotation.x=-pitch*.65;
+  }
+  function tickCamera(dt,wallTime){
+    if(state==="title"||state==="help"){
+      const sway=Math.sin(wallTime*.29)*.46;
+      const pos=V(4.9+sway,4.9,31.6);
+      camera.position.copy(pos);
+      const look=V(camera.aspect>1.3?-4.5:-1.3,1.52,23.9);
+      camera.lookAt(look);
+      return;
+    }
+    const p=hero.position;
+    const dir=V(-Math.sin(yaw),0,-Math.cos(yaw));
+    const side=V(Math.cos(yaw),0,-Math.sin(yaw));
+    const target=p.clone().add(V(0,1.52,0));
+    const wanted=target.clone().addScaledVector(dir,-5.45).addScaledVector(side,1.22).add(V(0,1.83,0));
+    const route=wanted.clone().sub(target);
+    aimRay.set(target,route.clone().normalize());
+    let length=route.length();
+    for(const o of cover){
+      const hit=aimRay.intersectSphere(o.shape,targetScratch);
+      if(hit)length=Math.min(length,Math.max(1.05,hit.distanceTo(target)-.19));
+    }
+    wanted.copy(target).addScaledVector(route.normalize(),length);
+    wanted.y=Math.max(wanted.y,ground(wanted.x,wanted.z)+.47);
+    camera.position.lerp(wanted,1-Math.exp(-dt*16));
+    aimDir.copy(dir).multiplyScalar(Math.cos(pitch)).setY(-Math.sin(pitch));
+    camera.lookAt(camera.position.clone().addScaledVector(aimDir,20));
+    camera.updateMatrixWorld();
+    const shot=rayHit(camera.position,aimDir,36);
+    const below=findGround(camera.position,aimDir,36);
+    aimPoint.copy(below.y<camera.position.y&&below.distanceTo(camera.position)<shot.distance-.1?below:shot.pos);
+    byId("reticle").classList.toggle("grab",!!getAnchor()&&time>=nextGrapple);
+    byId("reticle").classList.toggle("target",!!shot.target);
+  }
+
+  function reveal(id){
+    byId("veil").hidden=!id;
+    byId("veil").classList.toggle("center",id!=="title");
+    for(const panel of ["title","pause","bench","victory"])byId(panel).hidden=panel!==id;
+    byId("hud").hidden=!!id;
+  }
+  function setState(next){
+    state=next;keys.clear();trigger=false;charging=null;
+    if(next!=="playing"&&document.pointerLockElement===canvas)document.exitPointerLock();
+    reveal(({playing:null,title:"title",pause:"pause",help:"pause",bench:"bench",victory:"victory"})[next]);
+    if(next==="pause"||next==="help"){
+      byId("pauseTitle").textContent=next==="help"?"操作ガイド":"一時停止";
+      byId("resume").textContent=next==="help"?"タイトルへ":"冒険に戻る";
+    }
+  }
+  function play(){
+    enableSound();
+    if(!started){started=true;spawnAtBase();}
+    setState("playing");
+    try{
+      const result=canvas.requestPointerLock?.();
+      if(result?.catch)result.catch(()=>notify("視点は中ボタンを押しながらドラッグで操作できます。",4));
+    }catch{notify("視点は中ボタンを押しながらドラッグで操作できます。",4);}
+  }
+  byId("start").disabled=false;
+  byId("start").textContent=progress.opened.length?"つづきから":"島へ出発";
+  byId("start").onclick=play;
+  byId("showHelp").onclick=()=>setState("help");
+  byId("resume").onclick=()=>state==="help"?setState("title"):play();
+  byId("leaveBench").onclick=play;
+  byId("keepPlaying").onclick=play;
+  byId("toTitle").onclick=()=>{
+    started=false;populate();resetTransient();
+    byId("start").textContent="つづきから";
+    setState("title");
+  };
+  function workshop(){
+    byId("parts").textContent="改造部品 "+progress.parts+" 個";
+    const list=byId("workshop");
+    list.replaceChildren();
+    const plans=unlockedPlans();
+    for(const [id,w] of Object.entries(weapons)){
+      const owned=progress.owned.includes(id);
+      const card=document.createElement("div");
+      card.className="weapon"+(progress[w.slot]===id?" selected":"");
+      const name=document.createElement("b");name.textContent=w.name;
+      const info=document.createElement("p");info.textContent=w.desc;
+      card.append(name,info);
+      function button(label,disabled,run,action){
+        const b=document.createElement("button");b.className="secondary";
+        b.textContent=label;b.disabled=disabled;b.dataset.action=action;b.dataset.weapon=id;
+        b.onclick=()=>{run();save();workshop();sound("ping");};
+        card.append(b);
+      }
+      if(owned){
+        button(progress[w.slot]===id?"装備中":"装備する",progress[w.slot]===id,()=>progress[w.slot]=id,"equip");
+        button(upgraded(id)?"強化済み":"強化 · 部品 "+w.cost,upgraded(id)||progress.parts<w.cost,()=>{
+          progress.parts-=w.cost;progress.upgraded.push(id);
+        },"upgrade");
+      }else button(plans.includes(id)?"設計図から作る":"設計図が必要",!plans.includes(id),()=>progress.owned.push(id),"craft");
+      list.append(card);
+    }
+  }
+  function interact(){
+    if(state!=="playing"||!near)return;
+    if(near==="bench"){
+      hp=100;
+      workshop();
+      setState("bench");
+      return;
+    }
+    if(!near.ready||near.opened)return;
+    const chest=near;
+    chest.opened=true;
+    progress.opened.push(chest.id);
+    progress.parts+=chest.parts;
+    save();
+    sound("clear");
+    puff(chest.g.position.clone().add(V(0,1,0)),0xffd88c,24,6);
+    if(chest.id==="cave"){
+      byId("result").textContent="発見した宝箱 "+progress.opened.length+" / "+zones.length;
+      setState("victory");
+    } else notify("宝箱を開けた！ 部品 "+chest.parts+" 個 ／ 設計図 "+chest.plans.map(id=>weapons[id].name).join("・"),4.6);
+  }
+  addEventListener("keydown",event=>{
+    if(event.code==="Escape"&&state==="playing"){setState("pause");return;}
+    if(state!=="playing")return;
+    if(["Space","ShiftLeft","ShiftRight","KeyW","KeyA","KeyS","KeyD","KeyE"].includes(event.code))event.preventDefault();
+    keys.add(event.code);
+    if(event.repeat)return;
+    if(event.code==="Space"&&grounded){grounded=false;vertical=6.25;sound("bubble");}
+    if(event.code==="KeyE")interact();
+    if(event.code.startsWith("Shift"))pullToAnchor();
+  });
+  addEventListener("keyup",event=>keys.delete(event.code));
+  addEventListener("blur",()=>{if(state==="playing")setState("pause");});
+  document.addEventListener("pointerlockchange",()=>{
+    if(state==="playing"&&document.pointerLockElement!==canvas&&hadLock)setState("pause");
+    hadLock=document.pointerLockElement===canvas;
+  });
+  let hadLock=false;
+  addEventListener("mousemove",event=>{
+    if(state!=="playing"||document.pointerLockElement!==canvas&&!(event.buttons&5))return;
+    yaw-=event.movementX*.00265;
+    pitch=clamp(pitch+event.movementY*.00248,-.55,1.06);
+  });
+  canvas.addEventListener("contextmenu",event=>event.preventDefault());
+  canvas.addEventListener("mousedown",event=>{
+    if(state!=="playing")return;
+    event.preventDefault();
+    if(event.button===0){trigger=true;fireMain();}
+    if(event.button===2)fireSub();
+  });
+  addEventListener("mouseup",event=>{
+    if(event.button===0){trigger=false;fireMain(true);}
+  });
+
+  const map=byId("map").getContext("2d");
+  const mapX=x=>72+x*1.78, mapY=z=>69+z*1.33;
+  function drawMap(){
+    map.clearRect(0,0,144,140);
+    map.fillStyle="#194c4b";map.beginPath();map.ellipse(72,66,52,65,0,0,Math.PI*2);map.fill();
+    map.fillStyle="#60917d";map.beginPath();map.ellipse(72,65,45,60,0,0,Math.PI*2);map.fill();
+    map.strokeStyle="#a9b68c";map.lineWidth=2;map.stroke();
+    map.setLineDash([4,4]);map.strokeStyle="#ffffff65";map.beginPath();map.moveTo(72,107);map.lineTo(72,14);map.stroke();map.setLineDash([]);
+    map.fillStyle="#a9f2cd";map.fillRect(mapX(benchPos.x)-4,mapY(benchPos.z)-4,8,8);
+    for(const z of zones){
+      map.fillStyle=z.opened?"#b5c5af":z.ready?"#fff2b5":"#f8bb72";
+      const x=mapX(z.x),y=mapY(z.z),s=z.id==="cave"?5:4;
+      map.beginPath();map.moveTo(x,y-s);map.lineTo(x+s,y);map.lineTo(x,y+s);map.lineTo(x-s,y);map.fill();
+    }
+    map.save();
+    map.translate(mapX(hero.position.x),mapY(hero.position.z));
+    map.rotate(-yaw);
+    map.fillStyle="#fff5df";map.strokeStyle="#16423f";map.lineWidth=2;
+    map.beginPath();map.moveTo(0,-7);map.lineTo(5,5);map.lineTo(0,3);map.lineTo(-5,5);map.closePath();map.stroke();map.fill();
+    map.restore();
+  }
+  function tickHud(){
+    const p=hero.position;
+    const zone=zones.find(z=>distance(z.g.position,p)<4.4);
+    near=distance(benchPos,p)<2.7?"bench":zone&&distance(zone.g.position,p)<2.65?zone:null;
+    const prompt=byId("prompt");
+    prompt.hidden=!near&&!(zone&&!zone.opened);
+    if(near==="bench")prompt.textContent="E  武器の改造台";
+    else if(zone)prompt.textContent=zone.opened?"開封済み":zone.ready?(near?"E  宝箱を開ける":"近づいて宝箱を開ける"):"宝の番人  残り "+zone.remaining+" 体";
+    const area=p.z>18?"浜辺のアジト":p.z>5?"潮だまり":p.z>-24?"岩場":"海食洞";
+    byId("area").textContent=area;
+    const objective=zones.find(z=>!z.opened);
+    byId("goal").textContent=objective?"次の宝箱  "+objective.name:"島の宝箱をすべて発見";
+    byId("hpBar").style.width=hp+"%";byId("hpNumber").textContent=hp+" / 100";
+    const main=progress.main;
+    const chargePercent=charging===null?null:Math.floor(clamp((time-charging)/(upgraded(main)?.58:.97),0,1)*100);
+    byId("mainLabel").textContent=weapons[main].name+(chargePercent===null?"":"  "+chargePercent+"%");
+    byId("subLabel").textContent=weapons[progress.sub].name+(time>=subReady?"  準備OK":"  "+Math.max(0,subReady-time).toFixed(1)+"秒");
+    byId("treasureCount").textContent="宝箱 "+progress.opened.length+" / "+zones.length;
+    byId("toast").hidden=time>toastUntil;
+    const boss=enemies.find(e=>e.kind==="boss"&&!e.dead&&distance(e.g.position,p)<16);
+    byId("bossHud").hidden=!boss;
+    if(boss)byId("bossBar").style.width=100*boss.hp/boss.stats.health+"%";
+    byId("flash").style.opacity=clamp((hitUntil-time-.55)*2.6,0,.7);
+    drawMap();
+  }
+  function tickScenery(t,dt){
+    oceanMat.uniforms.uTime.value=t;
+    for(const {cloud,x} of clouds)cloud.position.x=x+Math.sin(t*.117+x)*3.2;
+    for(const z of zones){
+      z.emblem.visible=!z.opened;
+      z.emblem.rotation.y=t*2;
+      z.emblem.position.y=1.61+Math.sin(t*3+z.z)*.18;
+      z.lid.rotation.x=mix(z.lid.rotation.x,z.opened?-1.4:0,dt*8);
+      if(z.crown)z.crown.visible=z.opened;
+      z.glow.visible=z.ready&&!z.opened;
+      z.clasp.material=z.ready?palette.glow:palette.brass;
+    }
+    for(const anchor of anchors)anchor.loop.quaternion.copy(camera.quaternion);
+    dummy.rotation.x=mix(dummy.rotation.x,0,dt*7);
+    if(state==="title"||state==="help"){
+      hero.rotation.y=-2.54;
+      body.position.y=.87+Math.sin(t*4)*.045;
+    }
+  }
+  let previous=performance.now();
+  renderer.setAnimationLoop(now=>{
+    const dt=clamp((now-previous)/1000,.001,.05);
+    previous=now;
+    if(state==="playing"){
+      time+=dt;
+      tickPlayer(dt);
+      tickCamera(dt,now/1000);
+      if(trigger)fireMain();
+      tickTransient(dt);
+      updateEnemies(dt);
+      tickHud();
+    }else{
+      tickCamera(dt,now/1000);
+      byId("flash").style.opacity=0;
+    }
+    tickScenery(now/1000,dt);
+    renderer.render(scene,camera);
+  });
+}
+</script>
+</body>
+</html>
