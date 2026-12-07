@@ -68,7 +68,7 @@
     <div class="eyebrow">タコの宝島</div><h2 id="pauseTitle">一時停止</h2>
     <dl class="help pc-help"><dt>WASD</dt><dd>移動</dd><dt>右ドラッグ</dt><dd>視点と照準</dd><dt>左クリック / Q</dt><dd>メイン / サブ</dd><dt>Space</dt><dd>ジャンプ</dd><dt>Shift</dt><dd>光る輪に腕を伸ばす</dd><dt>E</dt><dd>宝箱・改造台</dd><dt>Esc</dt><dd>一時停止</dd></dl>
     <dl class="help touch-help"><dt>左スティック</dt><dd>移動</dd><dt>画面ドラッグ</dt><dd>視点と照準</dd><dt>メイン / サブ</dt><dd>武器を使う。潮撃ち筒は長押し</dd><dt>つかむ</dt><dd>照準近くの光る輪へ腕を伸ばす</dd><dt>調べる</dt><dd>宝箱・改造台の近くで表示</dd></dl>
-    <div class="actions"><button class="primary" id="resume">冒険に戻る</button><button class="secondary" id="stagePause" hidden>ステージ選択</button></div>
+    <div class="actions"><button class="primary" id="resume">冒険に戻る</button><button class="secondary" id="stagePause" hidden>ステージ選択</button><button class="secondary" id="clearResult" hidden>クリア結果</button></div>
   </section>
   <section class="panel" id="stages" hidden>
     <div class="eyebrow">タコの宝島</div><h2>ステージ選択</h2>
@@ -81,9 +81,9 @@
     <button class="primary" id="leaveBench">島へ戻る</button>
   </section>
   <section class="panel narrow" id="victory" hidden>
-    <div class="eyebrow">最後の宝箱を発見</div><h2>潮騒の王冠</h2>
-    <p>宝冠ウニを倒し、島の大宝を手に入れた！</p><p id="result"></p>
-    <div class="actions"><button class="primary" id="keepPlaying">探索を続ける</button><button class="secondary" id="toTitle">タイトルへ</button></div>
+    <div class="eyebrow" id="victoryLabel"></div><h2 id="victoryTitle"></h2>
+    <p id="victoryMessage"></p><p id="result"></p>
+    <div class="actions"><button class="primary" id="nextStage" hidden>次のステージへ</button><button class="secondary" id="keepPlaying">探索を続ける</button><button class="secondary" id="toTitle">タイトルへ</button></div>
   </section>
 </main>
 <script type="module">
@@ -467,14 +467,15 @@ function boot(T) {
   ];
   const stages=[
     {name:"浜辺のアジト",x:0,z:25,description:"武器の改造と試し撃ち"},
-    {name:"潮だまり",x:0,z:18.5,treasures:["pool"]},
-    {name:"岩場",x:0,z:6.8,treasures:["ledge","reef"]},
-    {name:"西の入り江",x:-22,z:5.7,treasures:["west"]},
-    {name:"東の岬",x:22,z:-4,treasures:["east"]},
-    {name:"海食洞",x:0,z:-22,treasures:["cave"]}
+    {name:"潮だまり",x:0,z:18.5,treasures:["pool"],prize:"pool"},
+    {name:"岩場",x:0,z:6.8,treasures:["ledge","reef"],prize:"reef"},
+    {name:"西の入り江",x:-22,z:5.7,treasures:["west"],prize:"west"},
+    {name:"東の岬",x:22,z:-4,treasures:["east"],prize:"east"},
+    {name:"海食洞",x:0,z:-22,treasures:["cave"],prize:"cave"}
   ];
+  const challengeStages=stages.filter(stage=>stage.prize);
   function loadProgress() {
-    const initial={opened:[],owned:["salt","float"],upgraded:[],parts:0,main:"salt",sub:"float"};
+    const initial={opened:[],owned:["salt","float"],upgraded:[],parts:0,main:"salt",sub:"float",completionSeen:false};
     try {
       const raw=JSON.parse(localStorage.getItem(storageKey));
       if(!raw) return initial;
@@ -483,11 +484,21 @@ function boot(T) {
       const owned=[...earned].filter(id=>initial.owned.includes(id)||raw.owned?.includes?.(id));
       const upgraded=owned.filter(id=>raw.upgraded?.includes?.(id));
       return {opened,owned,upgraded,parts:Math.max(0,Number.isFinite(raw.parts)?raw.parts:0),
+        completionSeen:challengeStages.every(stage=>opened.includes(stage.prize))&&raw.completionSeen===true,
         main:owned.includes(raw.main)&&weapons[raw.main].slot==="main"?raw.main:"salt",
         sub:owned.includes(raw.sub)&&weapons[raw.sub].slot==="sub"?raw.sub:"float"};
     } catch { return initial; }
   }
   const progress=loadProgress();
+  const stageCleared=stage=>progress.opened.includes(stage.prize);
+  const gameCleared=()=>challengeStages.every(stageCleared);
+  function stageUnlocked(stage){
+    const index=challengeStages.indexOf(stage);
+    return index<=0||stageCleared(stage)||stageCleared(challengeStages[index-1]);
+  }
+  function zoneUnlocked(zone){
+    return stageUnlocked(challengeStages.find(stage=>stage.treasures.includes(zone.id)));
+  }
   let storageNotice=false;
   function save(){
     try {localStorage.setItem(storageKey,JSON.stringify(progress));}
@@ -509,7 +520,7 @@ function boot(T) {
   const zones=[];
   for(const spec of zoneSpecs){
     const g=group(scene,spec.x,ground(spec.x,spec.z),spec.z);
-    const k=spec.id==="cave"?1.47:1;
+    const k=spec.id==="cave"?1.60:challengeStages.some(stage=>stage.prize===spec.id)?1.38:1;
     g.scale.setScalar(k);
     box(g,palette.wood,0,.31,0,1.38,.62,.86);
     for(const x of [-.53,.53]) box(g,palette.brass,x,.31,.02,.115,.65,.89);
@@ -599,8 +610,8 @@ function boot(T) {
     anim.weak.visible=false;
     return anim;
   }
-  function populate(){
-    for(const e of enemies){
+  function populate(reset=true){
+    if(reset)for(const e of enemies){
       e.model.core.traverse(object=>{
         if(object.isMesh&&object.geometry!==boxGeo&&object.geometry!==tubeGeo&&object.geometry!==ballGeo&&object.geometry!==rockGeo&&object.geometry!==coneGeo) object.geometry.dispose();
       });
@@ -608,11 +619,13 @@ function boot(T) {
       e.g.removeFromParent();
       e.shadow.removeFromParent();
     }
-    enemies.length=0;
+    if(reset)enemies.length=0;
     for(const z of zones){
+      if(!reset&&z.spawned)continue;
+      z.spawned=zoneUnlocked(z)&&!z.opened;
       z.ready=z.opened;
-      z.remaining=z.opened?0:z.foes.length;
-      if(z.opened) continue;
+      z.remaining=z.spawned?z.foes.length:0;
+      if(!z.spawned)continue;
       for(const [kind,x,depth,elev=0] of z.foes){
         const stats=enemyData[kind];
         const g=group(scene,x,ground(x,depth)+stats.r+elev,depth);
@@ -1154,12 +1167,32 @@ function boot(T) {
       byId("pauseTitle").textContent=next==="help"?"操作ガイド":"一時停止";
       byId("resume").textContent=next==="help"?"タイトルへ":"冒険に戻る";
       byId("stagePause").hidden=next==="help";
+      byId("clearResult").hidden=next==="help"||!gameCleared();
     }
+  }
+  function showVictory(clearedStage){
+    const complete=gameCleared();
+    const following=clearedStage&&challengeStages[challengeStages.indexOf(clearedStage)+1];
+    const next=following&&!stageCleared(following)?following:challengeStages.find(stage=>!stageCleared(stage)&&stageUnlocked(stage));
+    byId("victoryLabel").textContent=complete?"全ステージ達成":clearedStage.name;
+    byId("victoryTitle").textContent=complete?"ゲームクリア！":"ステージクリア！";
+    byId("victoryMessage").textContent=complete
+      ?"すべてのステージで大きな宝箱を開けた！"
+      :next?"大きな宝箱を開けた！ 次は「"+next.name+"」へ進めます。":"大きな宝箱を開けた！";
+    byId("result").textContent="発見した宝箱 "+progress.opened.length+" / "+zones.length;
+    byId("nextStage").hidden=complete||!next;
+    byId("nextStage").onclick=next?()=>enterStage(next):null;
+    if(complete&&!progress.completionSeen){
+      progress.completionSeen=true;
+      save();
+    }
+    setState("victory");
   }
   function play(){
     enableSound();
     if(!started){started=true;spawnAtBase();}
     setState("playing");
+    if(gameCleared()&&!progress.completionSeen)showVictory();
   }
   byId("start").disabled=false;
   byId("start").textContent=progress.opened.length?"つづきから":"島へ出発";
@@ -1168,6 +1201,7 @@ function boot(T) {
   byId("stageTitle").disabled=false;
   byId("stageTitle").onclick=showStages;
   byId("stagePause").onclick=showStages;
+  byId("clearResult").onclick=()=>showVictory();
   byId("stageBack").onclick=()=>setState(stageReturn);
   byId("resume").onclick=()=>state==="help"?setState("title"):play();
   byId("leaveBench").onclick=play;
@@ -1185,20 +1219,24 @@ function boot(T) {
       const button=document.createElement("button");
       button.className="secondary";
       button.textContent=stage.name;
+      button.disabled=!stageUnlocked(stage);
       const detail=document.createElement("small");
-      detail.textContent=stage.description||("宝箱 "+stage.treasures.filter(id=>progress.opened.includes(id)).length+" / "+stage.treasures.length);
+      detail.textContent=button.disabled?"前のステージをクリアすると解禁":
+        stage.description||((stageCleared(stage)?"クリア済み · ":"")+"宝箱 "+stage.treasures.filter(id=>progress.opened.includes(id)).length+" / "+stage.treasures.length);
       button.append(detail);
-      button.onclick=()=>{
-        started=true;
-        respawnAt(stage);
-        near=null;
-        populate();
-        resetTransient();
-        play();
-      };
+      button.onclick=()=>enterStage(stage);
       list.append(button);
     }
     setState("stages");
+  }
+  function enterStage(stage){
+    if(!stageUnlocked(stage))return;
+    started=true;
+    respawnAt(stage);
+    near=null;
+    populate();
+    resetTransient();
+    play();
   }
   function workshop(){
     byId("parts").textContent="改造部品 "+progress.parts+" 個";
@@ -1240,15 +1278,21 @@ function boot(T) {
     if(!near.ready||near.opened)return;
     const chest=near;
     chest.opened=true;
+    chest.spawned=false;
     progress.opened.push(chest.id);
     progress.parts+=chest.parts;
     save();
     sound("clear");
     puff(chest.g.position.clone().add(V(0,1,0)),0xffd88c,24,6);
-    if(chest.id==="cave"){
-      byId("result").textContent="発見した宝箱 "+progress.opened.length+" / "+zones.length;
-      setState("victory");
-    } else notify("宝箱を開けた！ 部品 "+chest.parts+" 個 ／ 設計図 "+chest.plans.map(id=>weapons[id].name).join("・"),4.6);
+    const clearedStage=challengeStages.find(stage=>stage.prize===chest.id);
+    if(clearedStage){
+      populate(false);
+      showVictory(clearedStage);
+    }
+    else {
+      const plans=chest.plans.length?" ／ 設計図 "+chest.plans.map(id=>weapons[id].name).join("・"):"";
+      notify("宝箱を開けた！ 部品 "+chest.parts+" 個"+plans,4.6);
+    }
   }
   function jump(){
     if(!grounded||grapple)return;
@@ -1394,11 +1438,11 @@ function boot(T) {
     const prompt=byId("prompt");
     prompt.hidden=!near&&!(zone&&!zone.opened);
     if(near==="bench")prompt.textContent=isTouch?"武器の改造台":"E  武器の改造台";
-    else if(zone)prompt.textContent=zone.opened?"開封済み":zone.ready?(near?(isTouch?"宝箱を開けられる":"E  宝箱を開ける"):"近づいて宝箱を開ける"):"宝の番人  残り "+zone.remaining+" 体";
+    else if(zone)prompt.textContent=zone.opened?"開封済み":!zoneUnlocked(zone)?"前のステージをクリアすると解禁":zone.ready?(near?(isTouch?"宝箱を開けられる":"E  宝箱を開ける"):"近づいて宝箱を開ける"):"宝の番人  残り "+zone.remaining+" 体";
     const area=p.x<-16?"西の入り江":p.x>16?"東の岬":p.z>18?"浜辺のアジト":p.z>5?"潮だまり":p.z>-24?"岩場":"海食洞";
     byId("area").textContent=area;
-    const objective=zones.find(z=>!z.opened);
-    byId("goal").textContent=objective?"次の宝箱  "+objective.name:"島の宝箱をすべて発見";
+    const objective=challengeStages.find(stage=>!stageCleared(stage)&&stageUnlocked(stage));
+    byId("goal").textContent=objective?"次の大きな宝箱  "+objective.name:"全ステージクリア";
     byId("hpBar").style.width=hp+"%";byId("hpNumber").textContent=hp+" / 100";
     const main=progress.main;
     const chargePercent=charging===null?null:Math.floor(clamp((time-charging)/(upgraded(main)?.58:.97),0,1)*100);
