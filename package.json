@@ -2,6 +2,7 @@
   "name": "tako-treasure-island",
   "version": "1.0.0",
   "private": true,
+  "type": "module",
   "scripts": { "deploy": "cf deploy ./public" },
   "devDependencies": { "cf": "1.0.0-rc.2" }
 }

@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>タコの宝島</title>
 <style>
 :root{--cream:#fff0ce;--ink:#173c3a;--teal:#165952;--mint:#8af0cf;--gold:#ffce74}
@@ -14,6 +14,22 @@
 #hud{position:fixed;inset:0;pointer-events:none;font-weight:800}.hud-card{background:#153e3be8;border:1px solid #a0dcc461;border-radius:12px;padding:11px 14px;box-shadow:0 3px 15px #13353630}.vitals{position:absolute;top:18px;left:18px;min-width:188px}.hud-small{display:block;font-size:11px;letter-spacing:.12em;color:#bde8d9}.bar{display:block;height:9px;border-radius:10px;overflow:hidden;background:#ffffff24;margin:6px 0}.bar i{display:block;height:100%;background:#80e8aa;transition:width .18s}.compass{position:absolute;top:19px;left:50%;transform:translateX(-50%);text-align:center;white-space:nowrap}.compass strong{display:block;color:var(--gold);font-size:17px}.mapbox{position:absolute;right:18px;top:18px;padding:7px;text-align:center}.mapbox canvas{display:block;width:112px;height:106px}.loadout{position:absolute;bottom:18px;left:18px;display:grid;gap:6px}.loadout small{color:var(--mint)}.reticle{position:absolute;top:50%;left:50%;width:18px;height:18px;transform:translate(-50%,-50%);border:2px solid white;box-shadow:0 0 2px 1px #124b49;border-radius:100%;color:white}.reticle:after{content:"";position:absolute;inset:5px;border-radius:50%;background:currentColor}.reticle.target{color:#ffe88c;border-color:currentColor}.reticle.grab{color:#81fff0;border-color:currentColor}
 #prompt,#toast{position:absolute;left:50%;transform:translateX(-50%);text-align:center;max-width:85vw;width:max-content}#prompt{bottom:16%;color:#fff4d8}#toast{top:19%;color:var(--gold)}#bossHud{position:absolute;left:50%;bottom:5%;transform:translateX(-50%);width:min(310px,42vw);text-align:center}#bossHud i{background:#ff9d82}#hintLine{position:absolute;bottom:21px;right:18px;font-size:11px;text-shadow:0 1px 3px #0b3730}#flash{position:fixed;inset:0;box-shadow:inset 0 0 115px #ff704b;pointer-events:none;opacity:0}
 @media(max-width:620px){.mapbox canvas{width:75px;height:71px}.mapbox,.vitals{top:10px}.mapbox{right:10px}.vitals{left:10px;min-width:100px;font-size:13px}.compass{top:110px}.loadout{left:10px;bottom:10px;font-size:12px}#hintLine{display:none}}
+#world,#touchControls{touch-action:none}
+.touch-mode #hintLine{display:none}.touch-mode .pc-help{display:none}body:not(.touch-mode) .touch-help{display:none}
+#touchControls{display:none;position:fixed;inset:0;pointer-events:none;user-select:none;-webkit-user-select:none}
+.touch-mode #touchControls:not([hidden]){display:block}
+#touchControls button,#stick{pointer-events:auto;border:1px solid #b8f2d29e;color:var(--cream);background:#123e40df;box-shadow:0 3px 10px #132f454d}
+#stick{position:absolute;left:max(20px,env(safe-area-inset-left));bottom:max(23px,env(safe-area-inset-bottom));width:clamp(96px,15vw,134px);aspect-ratio:1;border-radius:50%;display:grid;place-items:center}
+#stickKnob{width:45%;aspect-ratio:1;border:2px solid #c0f1d2;border-radius:50%;background:#5d9c83aa;transform:translate(var(--stick-x,0),var(--stick-y,0));pointer-events:none}
+.touch-actions{position:absolute;right:max(20px,env(safe-area-inset-right));bottom:max(23px,env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(2,minmax(60px,78px));gap:8px}
+#touchControls button{min-height:49px;padding:4px 8px;border-radius:13px;font-size:13px;font-weight:900}
+#touchControls button:active{background:#2b6e5c}#touchControls button[data-control="fire"]{background:#ffcf81;color:#203e3c}
+#touchControls button[data-control="interact"]{grid-column:1/-1;min-height:39px}
+#touchControls button[data-control="pause"]{position:absolute;right:max(143px,calc(env(safe-area-inset-right) + 130px));top:18px;min-width:46px;min-height:41px}
+.touch-mode .loadout{bottom:clamp(132px,calc(15vw + 31px),170px);font-size:13px}
+.touch-mode #prompt{bottom:32%}.touch-mode #bossHud{bottom:5%;width:min(260px,35vw)}
+@media(max-width:620px){.touch-mode .compass{top:18px;padding:8px}.touch-mode .compass strong{font-size:14px}.touch-mode .compass span{font-size:10px;letter-spacing:0}.touch-mode #touchControls button[data-control="pause"]{right:10px;top:114px}}
+@media(max-height:570px){.touch-mode #stick{width:94px}.touch-mode .loadout{bottom:126px}.touch-mode #touchControls button{min-height:40px}.touch-actions{gap:6px}}
 </style>
 </head>
 <body>
@@ -24,10 +40,19 @@
   <div class="hud-card compass"><strong id="area"></strong><span class="hud-small" id="goal"></span></div>
   <div class="hud-card mapbox"><canvas id="map" width="144" height="140" aria-label="島の地図"></canvas><span class="hud-small" id="treasureCount"></span></div>
   <div class="reticle" id="reticle"></div>
-  <div class="hud-card loadout"><div><small>左クリック </small><span id="mainLabel"></span></div><div><small>右クリック </small><span id="subLabel"></span></div></div>
+  <div class="hud-card loadout"><div><small class="pc-help">左クリック </small><small class="touch-help">メイン </small><span id="mainLabel"></span></div><div><small class="pc-help">Q </small><small class="touch-help">サブ </small><span id="subLabel"></span></div></div>
   <div class="hud-card" id="prompt" hidden></div><div class="hud-card" id="toast" hidden role="status"></div>
   <div class="hud-card" id="bossHud" hidden>宝冠ウニ<span class="bar"><i id="bossBar"></i></span></div>
-  <div id="hintLine">Shift 腕でつかむ　/　Esc 一時停止</div>
+  <div id="hintLine">右ドラッグ 視点　/　Shift 腕でつかむ　/　Esc 一時停止</div>
+</div>
+<div id="touchControls" hidden aria-label="タッチ操作">
+  <div id="stick" aria-label="移動スティック"><span id="stickKnob"></span></div>
+  <button type="button" data-control="pause" aria-label="一時停止">一時停止</button>
+  <div class="touch-actions">
+    <button type="button" data-control="grab">つかむ</button><button type="button" data-control="jump">ジャンプ</button>
+    <button type="button" data-control="sub">サブ</button><button type="button" data-control="fire">メイン</button>
+    <button type="button" data-control="interact" hidden>調べる</button>
+  </div>
 </div>
 <main id="veil">
   <section class="hero" id="title">
@@ -39,7 +64,8 @@
   </section>
   <section class="panel narrow" id="pause" hidden>
     <div class="eyebrow">タコの宝島</div><h2 id="pauseTitle">一時停止</h2>
-    <dl class="help"><dt>WASD</dt><dd>移動</dd><dt>マウス</dt><dd>視点と照準</dd><dt>左 / 右クリック</dt><dd>メイン / サブ</dd><dt>Space</dt><dd>ジャンプ</dd><dt>Shift</dt><dd>光る輪に腕を伸ばす</dd><dt>E</dt><dd>宝箱・改造台</dd><dt>Esc</dt><dd>一時停止</dd></dl>
+    <dl class="help pc-help"><dt>WASD</dt><dd>移動</dd><dt>右ドラッグ</dt><dd>視点と照準</dd><dt>左クリック / Q</dt><dd>メイン / サブ</dd><dt>Space</dt><dd>ジャンプ</dd><dt>Shift</dt><dd>光る輪に腕を伸ばす</dd><dt>E</dt><dd>宝箱・改造台</dd><dt>Esc</dt><dd>一時停止</dd></dl>
+    <dl class="help touch-help"><dt>左スティック</dt><dd>移動</dd><dt>画面ドラッグ</dt><dd>視点と照準</dd><dt>メイン / サブ</dt><dd>武器を使う。潮撃ち筒は長押し</dd><dt>つかむ</dt><dd>照準近くの光る輪へ腕を伸ばす</dd><dt>調べる</dt><dd>宝箱・改造台の近くで表示</dd></dl>
     <button class="primary" id="resume">冒険に戻る</button>
   </section>
   <section class="panel" id="bench" hidden>
@@ -55,6 +81,11 @@
 </main>
 <script type="module">
 const byId = id => document.getElementById(id);
+document.body.classList.toggle("touch-mode",matchMedia("(pointer: coarse)").matches);
+addEventListener("pointerdown",event=>{
+  if(event.pointerType==="touch") document.body.classList.add("touch-mode");
+  if(event.pointerType==="mouse") document.body.classList.remove("touch-mode");
+},{capture:true});
 byId("showHelp").onclick = () => {
   byId("title").hidden = true;
   byId("pause").hidden = false;
@@ -400,6 +431,8 @@ function boot(T) {
   let trigger=false, charging=null, near=null;
   let aimPoint=V(), aimDir=V(0,0,-1);
   const keys=new Set();
+  const stickMove={x:0,y:0};
+  let stickPointer=null,lookPointer=null,firePointer=null;
   const bonusColor=material(0xffd075,{emissive:0xff9d42,emissiveIntensity:.38});
   const zones=[];
   for(const spec of zoneSpecs){
@@ -960,8 +993,8 @@ function boot(T) {
     const p=hero.position;
     const forward=V(-Math.sin(yaw),0,-Math.cos(yaw));
     const right=V(Math.cos(yaw),0,-Math.sin(yaw));
-    const move=forward.clone().multiplyScalar(Number(keys.has("KeyW"))-Number(keys.has("KeyS")))
-      .addScaledVector(right,Number(keys.has("KeyD"))-Number(keys.has("KeyA")));
+    const move=forward.clone().multiplyScalar(Number(keys.has("KeyW"))-Number(keys.has("KeyS"))-stickMove.y)
+      .addScaledVector(right,Number(keys.has("KeyD"))-Number(keys.has("KeyA"))+stickMove.x);
     const walking=move.lengthSq()>0;
     const speed=charging===null?6.45:4.15;
     if(grapple){
@@ -974,7 +1007,7 @@ function boot(T) {
         beam(p.clone().add(V(.34,.65,0)),grapple.hook,0xfaa978,.04,.069);
       }
     }else if(walking){
-      move.normalize();
+      if(move.lengthSq()>1) move.normalize();
       nudge(p,move.x*speed*dt,move.z*speed*dt,.38);
     }
     const y=ground(p.x,p.z);
@@ -1028,10 +1061,13 @@ function boot(T) {
     byId("veil").classList.toggle("center",id!=="title");
     for(const panel of ["title","pause","bench","victory"])byId(panel).hidden=panel!==id;
     byId("hud").hidden=!!id;
+    byId("touchControls").hidden=!!id;
   }
   function setState(next){
     state=next;keys.clear();trigger=false;charging=null;
-    if(next!=="playing"&&document.pointerLockElement===canvas)document.exitPointerLock();
+    resetStick();
+    lookPointer=null;
+    firePointer=null;
     reveal(({playing:null,title:"title",pause:"pause",help:"pause",bench:"bench",victory:"victory"})[next]);
     if(next==="pause"||next==="help"){
       byId("pauseTitle").textContent=next==="help"?"操作ガイド":"一時停止";
@@ -1042,10 +1078,6 @@ function boot(T) {
     enableSound();
     if(!started){started=true;spawnAtBase();}
     setState("playing");
-    try{
-      const result=canvas.requestPointerLock?.();
-      if(result?.catch)result.catch(()=>notify("視点は中ボタンを押しながらドラッグで操作できます。",4));
-    }catch{notify("視点は中ボタンを押しながらドラッグで操作できます。",4);}
   }
   byId("start").disabled=false;
   byId("start").textContent=progress.opened.length?"つづきから":"島へ出発";
@@ -1107,40 +1139,115 @@ function boot(T) {
       setState("victory");
     } else notify("宝箱を開けた！ 部品 "+chest.parts+" 個 ／ 設計図 "+chest.plans.map(id=>weapons[id].name).join("・"),4.6);
   }
+  function jump(){
+    if(!grounded||grapple)return;
+    grounded=false;vertical=6.25;sound("bubble");
+  }
   addEventListener("keydown",event=>{
     if(event.code==="Escape"&&state==="playing"){setState("pause");return;}
     if(state!=="playing")return;
-    if(["Space","ShiftLeft","ShiftRight","KeyW","KeyA","KeyS","KeyD","KeyE"].includes(event.code))event.preventDefault();
+    if(["Space","ShiftLeft","ShiftRight","KeyW","KeyA","KeyS","KeyD","KeyE","KeyQ"].includes(event.code))event.preventDefault();
     keys.add(event.code);
     if(event.repeat)return;
-    if(event.code==="Space"&&grounded){grounded=false;vertical=6.25;sound("bubble");}
+    if(event.code==="Space")jump();
     if(event.code==="KeyE")interact();
+    if(event.code==="KeyQ")fireSub();
     if(event.code.startsWith("Shift"))pullToAnchor();
   });
   addEventListener("keyup",event=>keys.delete(event.code));
   addEventListener("blur",()=>{if(state==="playing")setState("pause");});
-  document.addEventListener("pointerlockchange",()=>{
-    if(state==="playing"&&document.pointerLockElement!==canvas&&hadLock)setState("pause");
-    hadLock=document.pointerLockElement===canvas;
-  });
-  let hadLock=false;
+  function rotateView(dx,dy,speed){
+    yaw-=dx*speed;
+    pitch=clamp(pitch+dy*speed,-.55,1.06);
+  }
   addEventListener("mousemove",event=>{
-    if(state!=="playing"||document.pointerLockElement!==canvas&&!(event.buttons&5))return;
-    yaw-=event.movementX*.00265;
-    pitch=clamp(pitch+event.movementY*.00248,-.55,1.06);
+    if(state==="playing"&&(event.buttons&2))rotateView(event.movementX,event.movementY,.0045);
   });
   canvas.addEventListener("contextmenu",event=>event.preventDefault());
   canvas.addEventListener("mousedown",event=>{
     if(state!=="playing")return;
     event.preventDefault();
     if(event.button===0){trigger=true;fireMain();}
-    if(event.button===2)fireSub();
   });
   addEventListener("mouseup",event=>{
-    if(event.button===0){trigger=false;fireMain(true);}
+    if(event.button===0&&trigger){trigger=false;fireMain(true);}
   });
 
+  const stick=byId("stick");
+  function setStick(x,y){
+    stickMove.x=x;stickMove.y=y;
+    stick.style.setProperty("--stick-x",x*31+"px");
+    stick.style.setProperty("--stick-y",y*31+"px");
+  }
+  function resetStick(){
+    stickPointer=null;
+    setStick(0,0);
+  }
+  function trackStick(event){
+    const bounds=stick.getBoundingClientRect();
+    const radius=bounds.width*.36;
+    const x=(event.clientX-bounds.left-bounds.width/2)/radius;
+    const y=(event.clientY-bounds.top-bounds.height/2)/radius;
+    const length=Math.hypot(x,y);
+    if(length<.12){setStick(0,0);return;}
+    const strength=clamp((length-.12)/.88,0,1);
+    setStick(x/length*strength,y/length*strength);
+  }
+  stick.addEventListener("pointerdown",event=>{
+    if(state!=="playing"||stickPointer!==null)return;
+    event.preventDefault();
+    stickPointer=event.pointerId;
+    stick.setPointerCapture(event.pointerId);
+    trackStick(event);
+  });
+  stick.addEventListener("pointermove",event=>{
+    if(event.pointerId===stickPointer)trackStick(event);
+  });
+  for(const type of ["pointerup","pointercancel","lostpointercapture"]){
+    stick.addEventListener(type,event=>{if(event.pointerId===stickPointer)resetStick();});
+  }
+  canvas.addEventListener("pointerdown",event=>{
+    if(state!=="playing"||event.pointerType==="mouse"||lookPointer)return;
+    event.preventDefault();
+    canvas.setPointerCapture(event.pointerId);
+    lookPointer={id:event.pointerId,x:event.clientX,y:event.clientY};
+  });
+  canvas.addEventListener("pointermove",event=>{
+    if(event.pointerId!==lookPointer?.id)return;
+    rotateView(event.clientX-lookPointer.x,event.clientY-lookPointer.y,.006);
+    lookPointer.x=event.clientX;lookPointer.y=event.clientY;
+  });
+  for(const type of ["pointerup","pointercancel","lostpointercapture"]){
+    canvas.addEventListener(type,event=>{if(event.pointerId===lookPointer?.id)lookPointer=null;});
+  }
+  const touchActions={
+    jump,grab:pullToAnchor,sub:fireSub,interact,pause:()=>setState("pause")
+  };
+  for(const button of byId("touchControls").querySelectorAll("button")){
+    const action=button.dataset.control;
+    if(action!=="fire"){
+      button.addEventListener("click",()=>{if(state==="playing")touchActions[action]();});
+      continue;
+    }
+    button.addEventListener("pointerdown",event=>{
+      if(state!=="playing"||firePointer!==null)return;
+      event.preventDefault();
+      button.setPointerCapture(event.pointerId);
+      firePointer=event.pointerId;
+      trigger=true;fireMain();
+    });
+    for(const type of ["pointerup","pointercancel","lostpointercapture"]){
+      button.addEventListener(type,event=>{
+        if(event.pointerId!==firePointer)return;
+        firePointer=null;trigger=false;
+        if(type==="pointerup")fireMain(true);
+        else charging=null;
+      });
+    }
+  }
+
   const map=byId("map").getContext("2d");
+  const touchInteract=byId("touchControls").querySelector('[data-control="interact"]');
   const mapX=x=>72+x*1.78, mapY=z=>69+z*1.33;
   function drawMap(){
     map.clearRect(0,0,144,140);
@@ -1165,10 +1272,13 @@ function boot(T) {
     const p=hero.position;
     const zone=zones.find(z=>distance(z.g.position,p)<4.4);
     near=distance(benchPos,p)<2.7?"bench":zone&&distance(zone.g.position,p)<2.65?zone:null;
+    const isTouch=document.body.classList.contains("touch-mode");
+    touchInteract.hidden=near!=="bench"&&!(near?.ready&&!near.opened);
+    if(!touchInteract.hidden)touchInteract.textContent=near==="bench"?"改造する":"宝箱を開ける";
     const prompt=byId("prompt");
     prompt.hidden=!near&&!(zone&&!zone.opened);
-    if(near==="bench")prompt.textContent="E  武器の改造台";
-    else if(zone)prompt.textContent=zone.opened?"開封済み":zone.ready?(near?"E  宝箱を開ける":"近づいて宝箱を開ける"):"宝の番人  残り "+zone.remaining+" 体";
+    if(near==="bench")prompt.textContent=isTouch?"武器の改造台":"E  武器の改造台";
+    else if(zone)prompt.textContent=zone.opened?"開封済み":zone.ready?(near?(isTouch?"宝箱を開けられる":"E  宝箱を開ける"):"近づいて宝箱を開ける"):"宝の番人  残り "+zone.remaining+" 体";
     const area=p.z>18?"浜辺のアジト":p.z>5?"潮だまり":p.z>-24?"岩場":"海食洞";
     byId("area").textContent=area;
     const objective=zones.find(z=>!z.opened);
