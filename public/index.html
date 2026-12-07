@@ -28,6 +28,8 @@
 #touchControls button[data-control="pause"]{position:absolute;right:max(143px,calc(env(safe-area-inset-right) + 130px));top:18px;min-width:46px;min-height:41px}
 .touch-mode .loadout{bottom:clamp(132px,calc(15vw + 31px),170px);font-size:13px}
 .touch-mode #prompt{bottom:32%}.touch-mode #bossHud{bottom:5%;width:min(260px,35vw)}
+.stage-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:10px;margin:16px 0 24px}
+.stage-list button{text-align:left}.stage-list small{display:block;color:var(--mint);margin-top:4px}
 @media(max-width:620px){.touch-mode .compass{top:18px;padding:8px}.touch-mode .compass strong{font-size:14px}.touch-mode .compass span{font-size:10px;letter-spacing:0}.touch-mode #touchControls button[data-control="pause"]{right:10px;top:114px}}
 @media(max-height:570px){.touch-mode #stick{width:94px}.touch-mode .loadout{bottom:126px}.touch-mode #touchControls button{min-height:40px}.touch-actions{gap:6px}}
 </style>
@@ -59,14 +61,19 @@
     <div class="eyebrow">無人島の3Dトレジャーハント</div>
     <h1>タコの<span>宝島</span></h1>
     <p class="intro">潮だまりの先に、宝の番人。<br>水の武器を手に、海食洞の王冠を探そう。</p>
-    <div class="actions"><button class="primary" id="start" disabled>島を読み込み中…</button><button class="secondary" id="showHelp">操作を見る</button></div>
+    <div class="actions"><button class="primary" id="start" disabled>島を読み込み中…</button><button class="secondary" id="stageTitle" disabled>ステージ選択</button><button class="secondary" id="showHelp">操作を見る</button></div>
     <p id="loadError" role="alert" hidden></p>
   </section>
   <section class="panel narrow" id="pause" hidden>
     <div class="eyebrow">タコの宝島</div><h2 id="pauseTitle">一時停止</h2>
     <dl class="help pc-help"><dt>WASD</dt><dd>移動</dd><dt>右ドラッグ</dt><dd>視点と照準</dd><dt>左クリック / Q</dt><dd>メイン / サブ</dd><dt>Space</dt><dd>ジャンプ</dd><dt>Shift</dt><dd>光る輪に腕を伸ばす</dd><dt>E</dt><dd>宝箱・改造台</dd><dt>Esc</dt><dd>一時停止</dd></dl>
     <dl class="help touch-help"><dt>左スティック</dt><dd>移動</dd><dt>画面ドラッグ</dt><dd>視点と照準</dd><dt>メイン / サブ</dt><dd>武器を使う。潮撃ち筒は長押し</dd><dt>つかむ</dt><dd>照準近くの光る輪へ腕を伸ばす</dd><dt>調べる</dt><dd>宝箱・改造台の近くで表示</dd></dl>
-    <button class="primary" id="resume">冒険に戻る</button>
+    <div class="actions"><button class="primary" id="resume">冒険に戻る</button><button class="secondary" id="stagePause" hidden>ステージ選択</button></div>
+  </section>
+  <section class="panel" id="stages" hidden>
+    <div class="eyebrow">タコの宝島</div><h2>ステージ選択</h2>
+    <div class="stage-list" id="stageList"></div>
+    <button class="secondary" id="stageBack">戻る</button>
   </section>
   <section class="panel" id="bench" hidden>
     <div class="eyebrow">浜辺のアジト</div><h2>武器の改造台</h2>
@@ -111,9 +118,13 @@ try {
 function boot(T) {
   const canvas = byId("world");
   const renderer = new T.WebGLRenderer({canvas, antialias:true});
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.65));
+  const maxPixelRatio=Math.min(devicePixelRatio,1.35,Math.sqrt(2300000/(innerWidth*innerHeight)));
+  let pixelRatio=maxPixelRatio;
+  renderer.setPixelRatio(pixelRatio);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFSoftShadowMap;
+  renderer.shadowMap.autoUpdate=false;
+  renderer.shadowMap.needsUpdate=true;
   renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.25;
   const scene = new T.Scene();
@@ -157,11 +168,12 @@ function boot(T) {
   const tubeGeo = new T.CylinderGeometry(1,1,1,12);
   const coneGeo = new T.ConeGeometry(1,1,7);
   const ringGeo = new T.TorusGeometry(1,.115,8,24);
+  let sceneryFrozen=false;
   function mesh(geo, mat, parent, pos=V(), scale=V(1,1,1), shadow=true) {
     const object = new T.Mesh(geo, mat);
     object.position.copy(pos);
     object.scale.copy(scale);
-    object.castShadow = shadow;
+    object.castShadow = shadow&&!sceneryFrozen;
     object.receiveShadow = shadow;
     parent.add(object);
     return object;
@@ -180,13 +192,14 @@ function boot(T) {
     seed = (Math.imul(seed,1664525)+1013904223) >>> 0;
     return seed / 4294967296;
   }
-  const islandRadius = (x,z) => Math.hypot(x/26,(z+3)/47);
+  const islandWidth=34,islandLength=51;
+  const islandRadius = (x,z) => Math.hypot(x/islandWidth,(z+3)/islandLength);
   function ground(x,z) {
     const r = islandRadius(x,z);
     const shore = 1.1-clamp((r-.80)*6,0,2.4);
     return shore + (Math.sin(x*.17)*Math.sin(z*.16)*.37 + .22*Math.cos(z*.28+x*.2)) * Math.max(0,1-r*r);
   }
-  const landGeo = new T.PlaneGeometry(66,109,85,128);
+  const landGeo = new T.PlaneGeometry(82,116,82,112);
   landGeo.rotateX(-Math.PI/2);
   landGeo.translate(0,0,-3);
   const vert = landGeo.attributes.position;
@@ -206,7 +219,7 @@ function boot(T) {
   landGeo.computeVertexNormals();
   mesh(landGeo,material(0xffffff,{vertexColors:true}),scene,V(),V(1,1,1),false).receiveShadow=true;
   const oceanMat = new T.ShaderMaterial({
-    uniforms:{uTime:{value:0}},
+    uniforms:{uTime:{value:0},uIsland:{value:new T.Vector2(islandWidth,islandLength)}},
     vertexShader:`
       varying vec3 at; uniform float uTime;
       void main(){
@@ -216,9 +229,9 @@ function boot(T) {
         gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
       }`,
     fragmentShader:`
-      varying vec3 at; uniform float uTime;
+      varying vec3 at; uniform float uTime; uniform vec2 uIsland;
       void main(){
-        float r=length(vec2(at.x/26.,(at.z+3.)/47.));
+        float r=length(vec2(at.x,at.z+3.)/uIsland);
         float ripple=sin(at.x*1.35+sin(at.z*.88-uTime)*1.6+uTime)+sin(at.z*1.5+sin(at.x*.74)*2.-uTime*.75);
         vec3 water=mix(vec3(.09,.69,.65),vec3(.08,.45,.64),smoothstep(.96,1.9,r));
         float foam=(1.-smoothstep(.003,.014,abs(r-.979+sin(at.z*.58+uTime)*.008)));
@@ -356,7 +369,55 @@ function boot(T) {
     mesh(new T.OctahedronGeometry(.65),palette.glow,scene,pos,V(.61,1.12,.63));
   }
 
+  sign(-14,12,"← 西の入り江",.14);
+  sign(13,5,"東の岬 →",-.14);
+  for(const [x,z,s] of [[-23,10,1.17],[-29,2,.95],[-27,-8,1.03],[-17,-12,1.05],
+    [19,12,.97],[23,1,1.19],[29,-10,.98],[22,-22,1.07]]) palm(x,z,s);
+  for(const [x,z,w,h,d] of [[-19,6,2,1.8,1.6],[-27,-1,2.2,2.9,2],[-23,-11,2.2,2.2,1.9],
+    [17,-7,2,2,1.7],[26,-7,2.5,2.9,2.3],[18,-18,2.4,2.7,2.2],[26,-19,2,2.4,1.7]]){
+    rock(x,z,w,h,d,{solid:true,anchor:true});
+  }
+  for(let i=0;i<42;i++){
+    const x=(i%2===0?-1:1)*(16+random()*15),z=-23+random()*40;
+    if(islandRadius(x,z)<.88)rock(x,z,.19+random()*.4,.25+random()*.42,.25+random()*.39);
+  }
+
+  // Share draw calls between stationary pieces with the same geometry and material.
+  scene.updateMatrixWorld(true);
+  const sceneryBatches=new Map();
+  const batchable=new Set([boxGeo,ballGeo,rockGeo,tubeGeo,coneGeo]);
+  scene.traverse(object=>{
+    if(!object.isMesh||!batchable.has(object.geometry)||!object.castShadow)return;
+    for(let parent=object.parent;parent;parent=parent.parent)if(parent===dummy)return;
+    const key=object.geometry.uuid+object.material.uuid;
+    if(!sceneryBatches.has(key))sceneryBatches.set(key,[]);
+    sceneryBatches.get(key).push(object);
+  });
+  for(const pieces of sceneryBatches.values()){
+    if(pieces.length<2)continue;
+    const batch=new T.InstancedMesh(pieces[0].geometry,pieces[0].material,pieces.length);
+    batch.castShadow=true;batch.receiveShadow=true;
+    pieces.forEach((piece,index)=>{
+      batch.setMatrixAt(index,piece.matrixWorld);
+      piece.removeFromParent();
+    });
+    scene.add(batch);
+  }
+  sceneryBatches.clear();
+  sceneryFrozen=true;
+  const shadowMat=new T.MeshBasicMaterial({color:0x283b35,transparent:true,opacity:.21,depthWrite:false});
+  const shadowGeo=new T.CircleGeometry(1,16);
+  function blobShadow(radius){
+    const shadow=mesh(shadowGeo,shadowMat,scene,V(),V(radius,radius*.72,1),false);
+    shadow.rotation.x=-Math.PI/2;
+    return shadow;
+  }
+  function placeShadow(shadow,p){
+    shadow.position.set(p.x,ground(p.x,p.z)+.04,p.z);
+  }
+
   const hero=group(scene,0,ground(0,25),25);
+  const heroShadow=blobShadow(.80);
   const body=group(hero,0,.87,0);
   ball(body,palette.octo,0,.36,0,.63,.71,.56);
   box(body,palette.ink,0,.42,-.53,.94,.20,.14);
@@ -400,7 +461,17 @@ function boot(T) {
     {id:"pool",name:"潮だまり",x:0,z:11,parts:4,plans:["pump"],foes:[["urchin",-1.8,13.15],["urchin",2.5,11.8]]},
     {id:"ledge",name:"岩場の入口",x:2,z:.2,parts:4,plans:["net","charge"],foes:[["crab",2,2.55],["boom",-1,3.1],["barnacle",6.1,-.5,1.65]]},
     {id:"reef",name:"岩場の奥",x:-1.5,z:-13.7,parts:4,plans:["hook"],foes:[["crab",-.8,-10.9],["boom",2.6,-12.55],["urchin",-4,-12],["barnacle",6.85,-11,2.1]]},
-    {id:"cave",name:"海食洞",x:0,z:-39.1,parts:0,plans:[],foes:[["boss",0,-33.3]]}
+    {id:"cave",name:"海食洞",x:0,z:-39.1,parts:0,plans:[],foes:[["boss",0,-33.3]]},
+    {id:"west",name:"西の入り江",x:-24,z:-3,parts:2,plans:[],foes:[["urchin",-24,-.7],["boom",-21.4,-1.2]]},
+    {id:"east",name:"東の岬",x:22,z:-14.4,parts:2,plans:[],foes:[["crab",22,-11.4],["urchin",19.9,-13.2]]}
+  ];
+  const stages=[
+    {name:"浜辺のアジト",x:0,z:25,description:"武器の改造と試し撃ち"},
+    {name:"潮だまり",x:0,z:18.5,treasures:["pool"]},
+    {name:"岩場",x:0,z:6.8,treasures:["ledge","reef"]},
+    {name:"西の入り江",x:-22,z:5.7,treasures:["west"]},
+    {name:"東の岬",x:22,z:-4,treasures:["east"]},
+    {name:"海食洞",x:0,z:-22,treasures:["cave"]}
   ];
   function loadProgress() {
     const initial={opened:[],owned:["salt","float"],upgraded:[],parts:0,main:"salt",sub:"float"};
@@ -427,6 +498,7 @@ function boot(T) {
   const upgraded=id=>progress.upgraded.includes(id);
   const unlockedPlans=()=>zoneSpecs.filter(z=>progress.opened.includes(z.id)).flatMap(z=>z.plans);
   let state="title", started=false, time=0, hp=100, hitUntil=0, toastUntil=0;
+  let stageReturn="title", nextHud=0;
   let yaw=0,pitch=.16, vertical=0, grounded=true, grapple=null, mainReady=0, subReady=0, nextGrapple=0;
   let trigger=false, charging=null, near=null;
   let aimPoint=V(), aimDir=V(0,0,-1);
@@ -534,6 +606,7 @@ function boot(T) {
       });
       e.model.bodyMat.dispose();
       e.g.removeFromParent();
+      e.shadow.removeFromParent();
     }
     enemies.length=0;
     for(const z of zones){
@@ -544,7 +617,9 @@ function boot(T) {
         const stats=enemyData[kind];
         const g=group(scene,x,ground(x,depth)+stats.r+elev,depth);
         const model=enemyModel(kind,g);
-        enemies.push({kind,zone:z,g,model,stats,home:V(x,0,depth),elev,hp:stats.health,
+        const shadow=blobShadow(stats.r*.91);
+        placeShadow(shadow,g.position);
+        enemies.push({kind,zone:z,g,model,stats,shadow,home:V(x,0,depth),elev,hp:stats.health,
           phase:"idle",until:0,next:0,stun:0,root:0,hit:0,dead:false,angle:0,dir:V(),push:V(),fall:0});
       }
     }
@@ -621,16 +696,20 @@ function boot(T) {
     }
   }
   function spawnAtBase(){
-    hero.position.set(0,ground(0,25),25);
+    respawnAt(stages[0]);
+  }
+  function respawnAt({x,z}){
+    hero.position.set(x,ground(x,z),z);
     hp=100;yaw=0;pitch=.16;vertical=0;grounded=true;grapple=null;
     hitUntil=time+.95;mainReady=time;subReady=time;
     trigger=false;charging=null;
-    camera.position.set(0,5.2,32);
+    camera.position.set(x+1.22,hero.position.y+3.35,z+5.45);
   }
   function defeat(e){
     if(e.dead) return;
     e.dead=true;
     e.g.visible=false;
+    e.shadow.visible=false;
     e.zone.remaining--;
     puff(e.g.position,e.kind==="boom"?0xffc078:0x92efce,e.kind==="boss"?30:14,6);
     if(!e.zone.remaining&&!e.zone.opened){
@@ -770,6 +849,7 @@ function boot(T) {
         e.push.multiplyScalar(Math.exp(-dt*6.5));
       }
       e.g.rotation.y=e.angle;
+      placeShadow(e.shadow,p);
       anim.core.rotation.x=mix(anim.core.rotation.x,stunned?-1.15:e.phase==="charge"&&kind!=="crab"?time*15%(Math.PI*2):0,Math.min(1,dt*(stunned?9:13)));
       const blink=e.phase==="warn"&&Math.sin(time*26)>-.15;
       anim.core.scale.setScalar(e.stats.r*(blink?1.095:1));
@@ -1059,7 +1139,7 @@ function boot(T) {
   function reveal(id){
     byId("veil").hidden=!id;
     byId("veil").classList.toggle("center",id!=="title");
-    for(const panel of ["title","pause","bench","victory"])byId(panel).hidden=panel!==id;
+    for(const panel of ["title","pause","bench","victory","stages"])byId(panel).hidden=panel!==id;
     byId("hud").hidden=!!id;
     byId("touchControls").hidden=!!id;
   }
@@ -1068,10 +1148,12 @@ function boot(T) {
     resetStick();
     lookPointer=null;
     firePointer=null;
-    reveal(({playing:null,title:"title",pause:"pause",help:"pause",bench:"bench",victory:"victory"})[next]);
+    reveal(({playing:null,title:"title",pause:"pause",help:"pause",bench:"bench",victory:"victory",stages:"stages"})[next]);
+    nextHud=0;
     if(next==="pause"||next==="help"){
       byId("pauseTitle").textContent=next==="help"?"操作ガイド":"一時停止";
       byId("resume").textContent=next==="help"?"タイトルへ":"冒険に戻る";
+      byId("stagePause").hidden=next==="help";
     }
   }
   function play(){
@@ -1083,6 +1165,10 @@ function boot(T) {
   byId("start").textContent=progress.opened.length?"つづきから":"島へ出発";
   byId("start").onclick=play;
   byId("showHelp").onclick=()=>setState("help");
+  byId("stageTitle").disabled=false;
+  byId("stageTitle").onclick=showStages;
+  byId("stagePause").onclick=showStages;
+  byId("stageBack").onclick=()=>setState(stageReturn);
   byId("resume").onclick=()=>state==="help"?setState("title"):play();
   byId("leaveBench").onclick=play;
   byId("keepPlaying").onclick=play;
@@ -1091,6 +1177,29 @@ function boot(T) {
     byId("start").textContent="つづきから";
     setState("title");
   };
+  function showStages(){
+    stageReturn=state;
+    const list=byId("stageList");
+    list.replaceChildren();
+    for(const stage of stages){
+      const button=document.createElement("button");
+      button.className="secondary";
+      button.textContent=stage.name;
+      const detail=document.createElement("small");
+      detail.textContent=stage.description||("宝箱 "+stage.treasures.filter(id=>progress.opened.includes(id)).length+" / "+stage.treasures.length);
+      button.append(detail);
+      button.onclick=()=>{
+        started=true;
+        respawnAt(stage);
+        near=null;
+        populate();
+        resetTransient();
+        play();
+      };
+      list.append(button);
+    }
+    setState("stages");
+  }
   function workshop(){
     byId("parts").textContent="改造部品 "+progress.parts+" 個";
     const list=byId("workshop");
@@ -1119,7 +1228,9 @@ function boot(T) {
     }
   }
   function interact(){
-    if(state!=="playing"||!near)return;
+    if(state!=="playing")return;
+    updateNearby();
+    if(!near)return;
     if(near==="bench"){
       hp=100;
       workshop();
@@ -1248,11 +1359,11 @@ function boot(T) {
 
   const map=byId("map").getContext("2d");
   const touchInteract=byId("touchControls").querySelector('[data-control="interact"]');
-  const mapX=x=>72+x*1.78, mapY=z=>69+z*1.33;
+  const mapX=x=>72+x*1.58,mapY=z=>70+(z+3)*1.21;
   function drawMap(){
     map.clearRect(0,0,144,140);
-    map.fillStyle="#194c4b";map.beginPath();map.ellipse(72,66,52,65,0,0,Math.PI*2);map.fill();
-    map.fillStyle="#60917d";map.beginPath();map.ellipse(72,65,45,60,0,0,Math.PI*2);map.fill();
+    map.fillStyle="#194c4b";map.beginPath();map.ellipse(72,70,61,67,0,0,Math.PI*2);map.fill();
+    map.fillStyle="#60917d";map.beginPath();map.ellipse(72,70,islandWidth*1.58,islandLength*1.21,0,0,Math.PI*2);map.fill();
     map.strokeStyle="#a9b68c";map.lineWidth=2;map.stroke();
     map.setLineDash([4,4]);map.strokeStyle="#ffffff65";map.beginPath();map.moveTo(72,107);map.lineTo(72,14);map.stroke();map.setLineDash([]);
     map.fillStyle="#a9f2cd";map.fillRect(mapX(benchPos.x)-4,mapY(benchPos.z)-4,8,8);
@@ -1268,10 +1379,15 @@ function boot(T) {
     map.beginPath();map.moveTo(0,-7);map.lineTo(5,5);map.lineTo(0,3);map.lineTo(-5,5);map.closePath();map.stroke();map.fill();
     map.restore();
   }
-  function tickHud(){
+  function updateNearby(){
     const p=hero.position;
     const zone=zones.find(z=>distance(z.g.position,p)<4.4);
     near=distance(benchPos,p)<2.7?"bench":zone&&distance(zone.g.position,p)<2.65?zone:null;
+    return zone;
+  }
+  function tickHud(){
+    const p=hero.position;
+    const zone=updateNearby();
     const isTouch=document.body.classList.contains("touch-mode");
     touchInteract.hidden=near!=="bench"&&!(near?.ready&&!near.opened);
     if(!touchInteract.hidden)touchInteract.textContent=near==="bench"?"改造する":"宝箱を開ける";
@@ -1279,7 +1395,7 @@ function boot(T) {
     prompt.hidden=!near&&!(zone&&!zone.opened);
     if(near==="bench")prompt.textContent=isTouch?"武器の改造台":"E  武器の改造台";
     else if(zone)prompt.textContent=zone.opened?"開封済み":zone.ready?(near?(isTouch?"宝箱を開けられる":"E  宝箱を開ける"):"近づいて宝箱を開ける"):"宝の番人  残り "+zone.remaining+" 体";
-    const area=p.z>18?"浜辺のアジト":p.z>5?"潮だまり":p.z>-24?"岩場":"海食洞";
+    const area=p.x<-16?"西の入り江":p.x>16?"東の岬":p.z>18?"浜辺のアジト":p.z>5?"潮だまり":p.z>-24?"岩場":"海食洞";
     byId("area").textContent=area;
     const objective=zones.find(z=>!z.opened);
     byId("goal").textContent=objective?"次の宝箱  "+objective.name:"島の宝箱をすべて発見";
@@ -1310,14 +1426,29 @@ function boot(T) {
     }
     for(const anchor of anchors)anchor.loop.quaternion.copy(camera.quaternion);
     dummy.rotation.x=mix(dummy.rotation.x,0,dt*7);
+    placeShadow(heroShadow,hero.position);
     if(state==="title"||state==="help"){
       hero.rotation.y=-2.54;
       body.position.y=.87+Math.sin(t*4)*.045;
     }
   }
   let previous=performance.now();
+  let frameTotal=0, frameCount=0, fastWindows=0;
+  function adaptResolution(frameMs){
+    if(frameMs>180)return;
+    frameTotal+=frameMs;
+    if(++frameCount<80)return;
+    const mean=frameTotal/frameCount;
+    frameTotal=0;frameCount=0;
+    let next=pixelRatio;
+    if(mean>22){next=Math.max(Math.min(.65,maxPixelRatio),pixelRatio*.85);fastWindows=0;}
+    else if(mean<18&&++fastWindows>=4){next=Math.min(maxPixelRatio,pixelRatio*1.10);fastWindows=0;}
+    else if(mean>=18)fastWindows=0;
+    if(Math.abs(next-pixelRatio)>.025){pixelRatio=next;renderer.setPixelRatio(pixelRatio);}
+  }
   renderer.setAnimationLoop(now=>{
-    const dt=clamp((now-previous)/1000,.001,.05);
+    const frameMs=now-previous;
+    const dt=clamp(frameMs/1000,.001,.05);
     previous=now;
     if(state==="playing"){
       time+=dt;
@@ -1326,7 +1457,8 @@ function boot(T) {
       if(trigger)fireMain();
       tickTransient(dt);
       updateEnemies(dt);
-      tickHud();
+      if(time>=nextHud){tickHud();nextHud=time+.067;}
+      adaptResolution(frameMs);
     }else{
       tickCamera(dt,now/1000);
       byId("flash").style.opacity=0;
